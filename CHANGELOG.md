@@ -4,6 +4,11 @@ All notable changes are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## 0.23.1
+
+- Fix saving RoomCall integration options when sections are collapsed, including
+  chime and quiet hours changes on fresh installs and entries with older settings.
+
 ## 0.23.0 — 2026-11-03
 
 - Target a whole floor or label: `floors` and `labels` on `roomcall.broadcast` and the
