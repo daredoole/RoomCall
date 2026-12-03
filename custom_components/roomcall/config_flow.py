@@ -167,6 +167,13 @@ def _notify_targets(hass: HomeAssistant) -> list[str]:
     )
 
 
+def _options_section(name: str, saved: dict[str, Any], schema: vol.Schema) -> dict[Any, Any]:
+    # HA uses the section default as-is when initializing a collapsed form section.
+    defaults = {field.schema: field.default() for field in schema.schema if callable(field.default)}
+    defaults.update(saved)
+    return {vol.Required(name, default=defaults): section(schema, {"collapsed": True})}
+
+
 def _options_schema(hass: HomeAssistant, current: dict[str, Any]) -> vol.Schema:
     chime = current.get(SECTION_CHIME) or {}
     delivery = current.get(SECTION_DELIVERY) or {}
@@ -180,7 +187,9 @@ def _options_schema(hass: HomeAssistant, current: dict[str, Any]) -> vol.Schema:
     return vol.Schema(
         {
             **_main_fields(hass, current),
-            vol.Required(SECTION_CHIME, default=dict(chime)): section(
+            **_options_section(
+                SECTION_CHIME,
+                chime,
                 vol.Schema(
                     {
                         vol.Required(CONF_CHIME_STYLE, default=style): selector.SelectSelector(
@@ -194,9 +203,10 @@ def _options_schema(hass: HomeAssistant, current: dict[str, Any]) -> vol.Schema:
                         ): selector.TextSelector(),
                     }
                 ),
-                {"collapsed": True},
             ),
-            vol.Required(SECTION_DELIVERY, default=dict(delivery)): section(
+            **_options_section(
+                SECTION_DELIVERY,
+                delivery,
                 vol.Schema(
                     {
                         vol.Required(
@@ -223,9 +233,10 @@ def _options_schema(hass: HomeAssistant, current: dict[str, Any]) -> vol.Schema:
                         ): _volume_slider(),
                     }
                 ),
-                {"collapsed": True},
             ),
-            vol.Required(SECTION_QUIET, default=dict(quiet)): section(
+            **_options_section(
+                SECTION_QUIET,
+                quiet,
                 vol.Schema(
                     {
                         vol.Optional(
@@ -243,9 +254,10 @@ def _options_schema(hass: HomeAssistant, current: dict[str, Any]) -> vol.Schema:
                         ): selector.AreaSelector(selector.AreaSelectorConfig(multiple=True)),
                     }
                 ),
-                {"collapsed": True},
             ),
-            vol.Required(SECTION_HOMEKIT, default=dict(homekit)): section(
+            **_options_section(
+                SECTION_HOMEKIT,
+                homekit,
                 vol.Schema(
                     {
                         vol.Required(
@@ -262,9 +274,10 @@ def _options_schema(hass: HomeAssistant, current: dict[str, Any]) -> vol.Schema:
                         ),
                     }
                 ),
-                {"collapsed": True},
             ),
-            vol.Required(SECTION_REPLY, default=dict(replies)): section(
+            **_options_section(
+                SECTION_REPLY,
+                replies,
                 vol.Schema(
                     {
                         vol.Optional(
@@ -284,9 +297,10 @@ def _options_schema(hass: HomeAssistant, current: dict[str, Any]) -> vol.Schema:
                         ): selector.EntitySelector(selector.EntitySelectorConfig(domain="stt")),
                     }
                 ),
-                {"collapsed": True},
             ),
-            vol.Required("communication", default=dict(communication)): section(
+            **_options_section(
+                "communication",
+                communication,
                 vol.Schema(
                     {
                         vol.Optional(
@@ -374,7 +388,6 @@ def _options_schema(hass: HomeAssistant, current: dict[str, Any]) -> vol.Schema:
                         ),
                     }
                 ),
-                {"collapsed": True},
             ),
         }
     )

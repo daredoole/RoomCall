@@ -106,6 +106,7 @@
     state: params.get("tasks") === "open" ? "open" : "idle", opened: ago(12), done: null, done_by: null,
     remind_every: 15, entity_id: "sensor.laundry_task" }];
   const requests = [];
+  const responseId = () => Array.from(crypto.getRandomValues(new Uint32Array(4))).join("-");
   const jobs = new Map();
   const tests = new Map();
   const stations = new Map();
@@ -151,7 +152,7 @@
             tts_engines:[{entity_id:"tts.piper",name:"Piper"}],questions:[]}};
           if(request.action==="list")return {ok:true,plans:[...setupPlans.values()]};
           if(request.action==="plan") {
-            const id=crypto.randomUUID();
+            const id=responseId();
             const draft={id,revision:id,state:"draft",created:Date.now()/1000,
               settings:{...setupSettings,...request.settings},questions:[],tests:{},before:setupSettings};
             setupPlans.set(id,draft);saveSetup();return {ok:true,plan:draft};
@@ -162,7 +163,7 @@
             plan.state="rolled_back";setupSettings=plan.before;saveSetup();return {ok:true,plan};
           }
           if(request.action==="test") {
-            const id=crypto.randomUUID();plan.tests[request.speaker]=id;
+            const id=responseId();plan.tests[request.speaker]=id;
             delete (plan.confirmations??={})[request.speaker];setupHeard.delete(request.speaker);
             jobs.set(id,{ok:true,id,state:"completed",responses:[],speaker:request.speaker});saveSetup();
             return {ok:true,id,plan};
@@ -187,7 +188,7 @@
         if (body.operation === "preview" && request.profile && !request.areas && !request.people) return {ok:true,endpoints:["media_player.kitchen"]};
         if (body.operation === "preview") return {ok:true,endpoints:ROOMS.filter((r) => request.areas?.includes("all") || request.areas?.includes(r.area_id)).map((r) => `media_player.${r.area_id}`)};
         if (["send","ask","sound_test"].includes(body.operation)) {
-          const id=crypto.randomUUID();
+          const id=responseId();
           const job={ok:true,id,progress:[{stage:"queued",elapsed_ms:0},{stage:"synthesizing",elapsed_ms:40},{stage:"completed",elapsed_ms:250}],result:{evidence:{"media_player.kitchen_announcement_endpoint_with_a_long_name_for_small_displays":{audio_fetched_ms:100,playback_reported_ms:200}},failed:{}},state:body.operation==="ask"?"answered":"completed",responses:body.operation==="ask"?[{sentence:"Pizza"}]:[]};
           jobs.set(id,{...job,speaker:request.speaker});
           return job;
@@ -211,7 +212,7 @@
     async callWS(msg) {
       const station=stations.get(msg.station_id);
       if (msg.action==="call") {
-        const peer=stations.get(msg.peer),id=crypto.randomUUID();
+        const peer=stations.get(msg.peer),id=responseId();
         if (!peer) throw new Error("Station unavailable");
         sessions.set(id,{caller:station,callee:peer});
         peer.cb({type:"incoming",id,from:station.name,room:station.room});

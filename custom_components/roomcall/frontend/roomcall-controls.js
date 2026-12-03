@@ -1,4 +1,15 @@
 /* Communication controls share the integration's translated, validated command API. */
+function randomId() {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+
+  // getRandomValues is available even on plain HTTP.
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join("-");
+}
+
 export class RoomCallControls {
   constructor(card, strings) {
     this.card = card;
@@ -138,7 +149,7 @@ export class RoomCallControls {
     const tabs = document.createElement("nav");
     tabs.setAttribute("aria-label", this.t("settings"));
     tabs.setAttribute("role", "tablist");
-    const prefix = `roomcall-${crypto.randomUUID()}`;
+    const prefix = `roomcall-${randomId()}`;
     this.panels = {};
     for (const key of ["setup", "shortcuts", "stations", "voicemail", "phone"]) {
       const panel = document.createElement("section");
@@ -320,7 +331,7 @@ export class RoomCallControls {
   }
   async send() {
     if (!this.input.value.trim()) return;
-    const request = { message: this.input.value.trim(), idempotency_key: crypto.randomUUID() };
+    const request = { message: this.input.value.trim(), idempotency_key: randomId() };
     if (this.currentMode === "ask") {
       if (!this.satellites.value) throw new Error(this.t("satellite_unavailable"));
       request.satellites = [this.satellites.value];
@@ -840,7 +851,7 @@ class SetupWizard {
 class StationClient {
   constructor(controls) {
     this.controls = controls;
-    this.id = crypto.randomUUID();
+    this.id = randomId();
     this.pendingCandidates = [];
     this.panel = document.createElement("div");
     controls.root.append(this.panel);
