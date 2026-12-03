@@ -8,6 +8,8 @@ All notable changes are listed here. The format follows
 
 - Keep the Talk, Type, Ask and Settings controls available over plain HTTP, including
   guided setup and speaker sound tests. The browser microphone still needs HTTPS.
+- Fix saving RoomCall integration options when sections are collapsed, including
+  chime and quiet hours changes on fresh installs and entries with older settings.
 
 ## 0.23.0 — 2026-11-03
 

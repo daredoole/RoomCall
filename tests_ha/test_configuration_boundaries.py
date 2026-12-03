@@ -13,12 +13,68 @@ import voluptuous
 from custom_components import roomcall
 from custom_components.roomcall import announcements, config_flow, repairs, restore
 from custom_components.roomcall.announcements import Announcement
+from homeassistant.components.config.config_entries import (
+    OptionManagerFlowIndexView,
+    OptionManagerFlowResourceView,
+)
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.network import NoURLAvailableError
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+
+@pytest.mark.parametrize(
+    "saved",
+    [
+        {},
+        {
+            "chime_options": {"custom_url": "https://example.com/chime.mp3"},
+            "delivery": {"retry": False},
+            "quiet_hours": {"start": "22:00:00", "end": "07:00:00"},
+            "communication": {"max_volume": 0.75},
+        },
+    ],
+    ids=["fresh", "partial"],
+)
+async def test_options_can_submit_collapsed_sections(hass, setup_roomcall, hass_client, saved):
+    hass.config_entries.async_update_entry(setup_roomcall, options=saved)
+    await hass.async_block_till_done()
+    options = hass.config_entries.options
+    hass.http.register_view(OptionManagerFlowIndexView(options))
+    hass.http.register_view(OptionManagerFlowResourceView(options))
+    client = await hass_client()
+    path = "/api/config/config_entries/options/flow"
+
+    for edit in (False, True):
+        response = await client.post(path, json={"handler": setup_roomcall.entry_id})
+        assert response.status == 200
+        form = await response.json()
+        assert form["type"] == "form"
+        values = {}
+        for field in form["data_schema"]:
+            if "suggested_value" in field.get("description", {}):
+                values[field["name"]] = field["description"]["suggested_value"]
+            elif "default" in field:
+                values[field["name"]] = field["default"]
+            if field.get("type") == "expandable":
+                assert field["expanded"] is False
+                section_values = values[field["name"]]
+                for child in field["schema"]:
+                    if child.get("required"):
+                        assert section_values.get(child["name"]) not in (None, ""), child["name"]
+        if edit:
+            values["chime_options"]["style"] = "rising"
+            values["quiet_hours"] = {"start": "21:00:00", "end": "06:00:00"}
+        response = await client.post(f"{path}/{form['flow_id']}", json=values)
+        assert response.status == 200
+        assert (await response.json())["type"] == "create_entry"
+        await hass.async_block_till_done()
+        assert dict(setup_roomcall.options) == values
+        if not edit:
+            for section, stored_values in saved.items():
+                assert stored_values.items() <= setup_roomcall.options[section].items()
 
 
 async def test_options_invalid_speakers_and_settings(hass, setup_roomcall):
