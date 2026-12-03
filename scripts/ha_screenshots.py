@@ -12,6 +12,7 @@ from __future__ import annotations
 import subprocess
 import tempfile
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from playwright.sync_api import Page, Route, sync_playwright
 
@@ -38,7 +39,7 @@ FILES = {
 
 
 def serve(route: Route) -> None:
-    path = "/" + route.request.url.removeprefix(ORIGIN).split("?", 1)[0].lstrip("/")
+    path = urlsplit(route.request.url).path
     if path not in FILES:
         route.fulfill(status=404)
         return
@@ -46,9 +47,11 @@ def serve(route: Route) -> None:
     route.fulfill(body=file.read_bytes(), content_type=content_type)
 
 
-def open_card(page: Page, layout: str, scheme: str, extra: str = "") -> None:
-    page.route(f"{ORIGIN}/**", serve)
-    page.goto(f"{ORIGIN}/harness.html?layout={layout}&scheme={scheme}{extra}")
+def open_card(
+    page: Page, layout: str, scheme: str, extra: str = "", *, origin: str = ORIGIN
+) -> None:
+    page.route(f"{origin}/**", serve)
+    page.goto(f"{origin}/harness.html?layout={layout}&scheme={scheme}{extra}")
     page.wait_for_function(
         "document.querySelector('roomcall-card')?.shadowRoot"
         "?.querySelectorAll('.rooms .chip').length > 3"

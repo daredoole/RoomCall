@@ -6,6 +6,8 @@ Backend authorization, queueing and signaling are separately exercised in tests_
 
 from __future__ import annotations
 
+from uuid import UUID
+
 from ha_screenshots import ORIGIN, OUT, open_card
 from playwright.sync_api import expect, sync_playwright
 from qa_layout import (
@@ -16,6 +18,38 @@ from qa_layout import (
     check_simple,
     check_tap_to_talk,
 )
+
+
+def check_plain_http(browser, errors) -> None:
+    for layout in ("default", "simple"):
+        context = browser.new_context(viewport={"width": 390, "height": 844})
+        page = context.new_page()
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        open_card(page, "mobile", "dark", f"&card={layout}", origin="http://roomcall.test")
+        assert page.evaluate("!isSecureContext && typeof crypto.randomUUID === 'undefined'")
+        card = page.locator("roomcall-card")
+        if layout == "simple":
+            card.get_by_role("button", name="More", exact=True).click()
+        expect(card.get_by_role("button", name="Talk", exact=True)).to_be_visible()
+        card.get_by_role("button", name="Hold to talk", exact=True).click()
+        expect(card.get_by_text("The microphone needs HTTPS", exact=False)).to_be_visible()
+        for mode in ("Type", "Ask"):
+            card.get_by_role("button", name=mode, exact=True).click()
+            card.get_by_role("textbox", name="Message", exact=True).fill("Pizza?")
+            card.get_by_role("button", name="Send", exact=True).click()
+        requests = page.evaluate(
+            "ROOMCALL_HARNESS.requests.filter(r=>['send','ask'].includes(r.operation))"
+        )
+        assert [item["operation"] for item in requests] == ["send", "ask"]
+        keys = [UUID(item["request"]["idempotency_key"]) for item in requests]
+        assert keys[0] != keys[1] and all(key.version == 4 for key in keys)
+        card.get_by_role("button", name="Settings", exact=True).click()
+        expect(card.locator(".setup-wizard")).to_be_visible()
+        card.locator(".quick-tests").get_by_role(
+            "button", name="Play test sound", exact=True
+        ).first.click()
+        expect(card.get_by_role("button", name="I heard it", exact=True)).to_be_visible()
+        context.close()
 
 
 def check_guided_setup(browser, errors) -> None:
@@ -490,6 +524,7 @@ def main() -> None:
         check_tap_to_talk(browser)
         check_appearances(browser)
         check_large_text(browser)
+        check_plain_http(browser, errors)
         check_guided_setup(browser, errors)
         check_room_listening(browser, errors)
         check_device_discovery(browser, errors)
