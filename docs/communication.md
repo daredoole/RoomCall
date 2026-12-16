@@ -150,6 +150,31 @@ and slots. This is a transcribed reply, not a recording of the original voice.
 The satellite's configured speech pipeline determines language and local/cloud
 processing. An unanswered question expires; RoomCall does not invent an answer.
 
+## App calls
+
+1. Sign in with different Home Assistant accounts on two devices. Open RoomCall in the
+   Companion app or a secure browser on each device. Leave the dashboard visible.
+2. On both devices open **Settings → App calls** and turn on **Allow calls on this device**.
+   This shares your Home Assistant display name with other signed-in users who also
+   enable app calls on this server while their cards are open. Leave this off on
+   shared displays. Use distinct names so recipients can tell who is calling.
+3. Choose **Simple → People**, pick a name and press **Call**. In Advanced choose
+   **Call** and select a name. The recipient can answer or decline. Grant microphone
+   access when prompted. After acceptance, the call starts muted.
+4. Hold to transmit, then release to listen. With tap mode, tap again to stop.
+   Only one participant can speak at a time. Each turn lasts up to 30 seconds.
+   **Hang up** closes the microphone. The moon in Simple pauses app calls on
+   this device. Room Do Not Disturb stays separate.
+
+![Opting in to app calls](assets/ha-settings-calls.png){ width="240" }
+
+Each open card is an endpoint. Calls use direct WebRTC audio, without recording,
+speaker fallback or an external relay. Devices need a working peer connection.
+If the other device is absent, check that both cards are visible and neither has
+paused calls. If the connection fails, try the same Wi-Fi network and check microphone
+permissions. Moving the app to the background closes the session. There is no
+lock-screen ringing or background push. The separate RoomCall iPhone app is optional.
+
 ## Browser room stations
 
 ![Room stations in Settings](assets/ha-settings-stations.png){ width="300" }

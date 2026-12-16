@@ -94,6 +94,7 @@ async def test_websocket_routes_before_setup(hass, setup_roomcall, hass_ws_clien
         for index, message in enumerate(
             (
                 {"type": "roomcall/live"},
+                {"type": "roomcall/app_station"},
                 {
                     "type": "roomcall/station",
                     "station_id": "station-a",

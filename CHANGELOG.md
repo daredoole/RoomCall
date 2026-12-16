@@ -4,6 +4,16 @@ All notable changes are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## 0.24.0 — 2026-12-16
+
+- Switch between a Simple dial and the Advanced dashboard. RoomCall remembers your
+  choice on this device for each signed-in user. Switching keeps your message draft.
+- Make private, opt-in push-to-talk calls between open RoomCall cards. Enable
+  **Settings → App calls** on each device. Pick a person, wait for them to answer,
+  then take turns. Room speakers stay silent.
+- Keep existing dashboard layouts, themes and room stations. The new card picker
+  starts in Simple. Saved cards open in Advanced until you choose a view.
+
 ## 0.23.1
 
 - Keep the Talk, Type, Ask and Settings controls available over plain HTTP, including

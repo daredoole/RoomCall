@@ -121,6 +121,7 @@
     sessionStorage.setItem("roomcall-heard",JSON.stringify([...setupHeard]));
   };
   const hass = {
+    user: {id:"sample-a", name:"Alice"},
     states,
     language: "en",
     async callApi(method, path, body) {
@@ -211,6 +212,18 @@
     async callService() {},
     async callWS(msg) {
       const station=stations.get(msg.station_id);
+      if (msg.action==="speak" || msg.action==="release") {
+        const s=sessions.get(msg.session_id);
+        if(msg.action==="speak") {
+          if(s.speaker) throw Error("busy");
+          s.speaker=station;
+          (station===s.caller?s.callee:s.caller).cb({type:"speaking",id:msg.session_id});
+        } else {
+          s.speaker=null;
+          for(const endpoint of [s.caller,s.callee])endpoint.cb({type:"muted",id:msg.session_id});
+        }
+        return {id:msg.session_id};
+      }
       if (msg.action==="call") {
         const peer=stations.get(msg.peer),id=responseId();
         if (!peer) throw new Error("Station unavailable");
@@ -231,10 +244,22 @@
     connection: {
       _cb: null,
       async subscribeMessage(cb, msg) {
+        if(msg.type==="roomcall/app_station") {
+          const id=responseId();
+          const app={id, name:this.name, cb:event=>cb({...event,station_id:id})};
+          const publish=()=>{
+            const apps=[...stations.values()].filter(s=>!s.room);
+            for(const s of apps)s.cb({type:"contacts",contacts:apps.filter(o=>o!==s).map(({id,name})=>({id,name}))});
+          };
+          stations.set(id,app);
+          publish();
+          return ()=>{stations.delete(id);publish()};
+        }
         if(msg.type==="roomcall/station") {
           stations.set(msg.station_id,{id:msg.station_id,name:msg.name,room:msg.room,cb});
           return () => stations.delete(msg.station_id);
         }
+        requests.push(msg);
         this._cb = cb;
         const hit = ROOMS.filter((r) => msg.target === "all" || r.area_id === msg.target);
         setTimeout(() => cb({ type: "ready", handler_id: 1 }), 50);
@@ -266,6 +291,7 @@
       }), { headers: { "Content-Type": "application/json" } });
     },
   };
+  hass.connection.name=hass.user.name;
   window.ROOMCALL_HARNESS={hass,requests,stations,sessions,tasks};
 
   const tile = (icon, color, name, state) =>
@@ -312,7 +338,7 @@
   if(params.get("stations")==="2") {
     const second=document.createElement("roomcall-card");
     second.setConfig({title:"Basement",room:"basement",default_room:"basement"});
-    second.hass=hass;
+    second.hass={...hass,user:{id:"sample-b",name:"Bob"},connection:{...hass.connection,name:"Bob"}};
     main.append(second);
   }
 </script>

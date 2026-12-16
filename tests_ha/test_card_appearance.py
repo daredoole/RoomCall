@@ -154,7 +154,7 @@ def test_tap_text_is_translated():
 def _run_tap(body: str):
     """Run the card's tap-mode methods on a stub, with timers recorded rather than scheduled."""
     limit = SOURCE[SOURCE.index("const TAP_LIMIT_MS") : SOURCE.index("const cardConfig")]
-    methods = SOURCE[SOURCE.index("  _tapText(key) {") : SOURCE.index("  async _start(e) {")]
+    methods = SOURCE[SOURCE.index("  _tapText(key) {") : SOURCE.index("  async _start(")]
     script = f"""
     {limit}
     const timers = [];

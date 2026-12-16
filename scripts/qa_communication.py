@@ -10,6 +10,7 @@ from uuid import UUID
 
 from ha_screenshots import ORIGIN, OUT, open_card
 from playwright.sync_api import expect, sync_playwright
+from qa_app_calls import check_views_and_calls
 from qa_layout import (
     check_appearances,
     check_floors,
@@ -518,6 +519,7 @@ def main() -> None:
             ]
         )
         errors = []
+        check_views_and_calls(browser, errors)
         check_layout(browser)
         check_simple(browser)
         check_floors(browser)

@@ -23,6 +23,7 @@ GROUPS = {
             "scripts/ha_card_harness.html",
             "scripts/ha_screenshots.py",
             "scripts/qa_communication.py",
+            "scripts/qa_app_calls.py",
         ],
     },
     "standalone": {
