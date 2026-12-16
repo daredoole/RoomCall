@@ -208,6 +208,10 @@ export class RoomCallControls {
     this.refresh().catch((error) => this.error(error));
     this.settingsTab("setup");
     if (card._configured === false) this.openSettings();
+    const version = new URL(import.meta.url).searchParams.get("v") || "";
+    import(`./roomcall-views.js?v=${version}`).then(({ mountViews }) => {
+      if (!this.closed) this.views = mountViews(this, StationClient);
+    }).catch(error => console.warn("RoomCall views", error));
   }
 
   settingsTab(key) {
@@ -470,6 +474,7 @@ export class RoomCallControls {
     this.closed = true;
     for (const timer of this.timers) clearTimeout(timer);
     this.timers.clear();
+    this.views?.dispose();
     this.station?.close();
     this.wizard.closed = true;
     this.dialog.close();

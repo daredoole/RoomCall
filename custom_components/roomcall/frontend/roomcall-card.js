@@ -1,12 +1,12 @@
 /* RoomCall push-to-talk card for Home Assistant dashboards. */
-const CARD_VERSION = "0.23.1";
+const CARD_VERSION = "0.24.0";
 // Peak level (0–1) below which a recording is treated as silence.
 const SILENCE_PEAK = 0.04;
 const LAYOUTS = ["simple", "default", "compact", "kiosk"];
 const APPEARANCES = ["glass", "material", "home-assistant"];
 const THEMES = ["auto", "light", "dark"];
 // Cards added from the card picker start simple; a saved card without `layout` keeps "default".
-const NEW_CARD = { title: "Intercom", layout: "simple" };
+const NEW_CARD = { title: "Intercom", layout: "simple", initial_view: "simple" };
 // A tapped microphone has no finger holding it open, so it always closes itself.
 const TAP_LIMIT_MS = 120000;
 // English fallbacks; the translated catalog replaces them once it loads.
@@ -178,6 +178,7 @@ class RoomCallCard extends HTMLElement {
 
   setConfig(config) {
     this._communication?.close();
+    this.removeAttribute("quick");
     this._communication = null;
     if (config.layout && !LAYOUTS.includes(config.layout)) {
       throw new Error(`layout must be one of: ${LAYOUTS.join(", ")}`);
@@ -218,6 +219,7 @@ class RoomCallCard extends HTMLElement {
     this._icons = ICONS[appearance] || ICONS.glass;
     this.shadowRoot?.querySelector(".talk ha-icon")?.setAttribute("icon", this._icons.talk);
     if (this._hass && this._rooms) this._renderToggles();
+    this._communication?.views?.theme();
     if (this._tasks) this._renderTasks();
   }
 
@@ -290,6 +292,7 @@ class RoomCallCard extends HTMLElement {
     window.removeEventListener("blur", this._windowBlur);
     clearTimeout(this._tapTimer);
     this._communication?.close();
+    this.removeAttribute("quick");
     this._communication = null;
     this._stream?.getTracks().forEach((track) => track.stop());
     this._ctx?.close();
@@ -913,6 +916,7 @@ class RoomCallCard extends HTMLElement {
     const el = this.shadowRoot.querySelector(".status");
     el.textContent = text;
     el.className = `status ${cls}`;
+    this._communication?.views?.status(text);
   }
 
   _tapText(key) {
@@ -953,7 +957,7 @@ class RoomCallCard extends HTMLElement {
     this.shadowRoot.querySelector(".label").textContent = this._idleLabel();
   }
 
-  async _start(e) {
+  async _start(e, room = null) {
     e.preventDefault();
     if (this._recorder || this._live || this._starting) return;
     this._pressed = true;
@@ -994,22 +998,22 @@ class RoomCallCard extends HTMLElement {
     };
     tick();
     if (this._config.live && !this._liveUnsupported) {
-      this._startLive(talk);
+      this._startLive(talk, room);
       return;
     }
     this._chunks = [];
     this._recorder = new MediaRecorder(this._stream);
     this._recorder.ondataavailable = (ev) => ev.data.size && this._chunks.push(ev.data);
-    this._recorder.onstop = () => this._send();
+    this._recorder.onstop = () => this._send(room);
     this._recorder.start();
     this._startedAt = performance.now();
     talk.classList.add("live");
     this.shadowRoot.querySelector(".label").textContent = this._config.tap_to_talk ? this._tapText("tap_to_send") : "Release to send";
     this._talkOpened(talk);
-    const who = this._person
+    const who = room ? room.name : this._person
       ? (this._people.find((p) => p.entity_id === this._person) || {}).name
       : this._target === "all" ? "everywhere" : this._roomName(this._target);
-    this._setStatus(`${this._urgent ? "Urgent: talking" : "Talking"} to ${who}…`);
+    this._setStatus(`${!room && this._urgent ? "Urgent: talking" : "Talking"} to ${who}…`);
   }
 
   _stop(e) {
@@ -1033,13 +1037,13 @@ class RoomCallCard extends HTMLElement {
   }
 
   // Live call: speakers start while you are still talking.
-  async _startLive(talk) {
+  async _startLive(talk, room) {
     const live = { handlerId: null, queue: [], done: false, unsub: null };
     this._live = live;
     talk.classList.add("live");
     this.shadowRoot.querySelector(".label").textContent = this._config.tap_to_talk ? this._tapText("tap_to_finish") : "Release to finish";
     this._talkOpened(talk);
-    this._setStatus(`${this._urgent ? "Urgent: live" : "Live"} to ${this._talkingTo()}…`);
+    this._setStatus(`${!room && this._urgent ? "Urgent: live" : "Live"} to ${room ? room.name : this._talkingTo()}…`);
     const send = (pcm) => {
       const frame = new Uint8Array(1 + pcm.byteLength);
       frame[0] = live.handlerId;
@@ -1064,9 +1068,9 @@ class RoomCallCard extends HTMLElement {
         if (live.handlerId === null) live.queue.push(ev.data);
         else send(ev.data);
       };
-      const msg = { type: "roomcall/live", target: this._target };
-      if (this._person) msg.person = this._person;
-      if (this._urgent) msg.priority = "urgent";
+      const msg = { type: "roomcall/live", target: room ? room.area_id : this._target };
+      if (!room && this._person) msg.person = this._person;
+      if (!room && this._urgent) msg.priority = "urgent";
       if (this._config.room) msg.from = this._config.room;
       live.unsub = await this._hass.connection.subscribeMessage((ev) => this._onLive(live, ev, send), msg);
       if (!this.isConnected) { live.unsub(); return; }
@@ -1144,7 +1148,7 @@ class RoomCallCard extends HTMLElement {
     this._talkClosed(this.shadowRoot.querySelector(".talk"));
   }
 
-  async _send() {
+  async _send(room) {
     this._ctx && this._ctx.close();
     const type = this._recorder.mimeType || "audio/webm";
     const blob = new Blob(this._chunks, { type });
@@ -1160,9 +1164,9 @@ class RoomCallCard extends HTMLElement {
     const talk = this.shadowRoot.querySelector(".talk");
     talk.disabled = true;
     this._setStatus("Sending…");
-    const params = new URLSearchParams({ target: this._target });
-    if (this._person) params.set("person", this._person);
-    if (this._urgent) params.set("priority", "urgent");
+    const params = new URLSearchParams({ target: room ? room.area_id : this._target });
+    if (!room && this._person) params.set("person", this._person);
+    if (!room && this._urgent) params.set("priority", "urgent");
     if (this._config.room) params.set("from", this._config.room);
     try {
       const res = await this._hass.fetchWithAuth(`/api/roomcall/talk?${params}`, {

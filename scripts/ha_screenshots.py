@@ -29,6 +29,10 @@ FILES = {
         ROOT / "custom_components/roomcall/frontend/roomcall-controls.js",
         "text/javascript",
     ),
+    "/roomcall-views.js": (
+        ROOT / "custom_components/roomcall/frontend/roomcall-views.js",
+        "text/javascript",
+    ),
     "/roomcall-qr.js": (
         ROOT / "custom_components/roomcall/frontend/roomcall-qr.js",
         "text/javascript",
@@ -112,6 +116,11 @@ def main() -> int:
             args=["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"]
         )
         phone = {"width": 390, "height": 844}
+        page = browser.new_page(viewport=phone, device_scale_factor=2)
+        open_card(page, "mobile", "dark")
+        page.locator('roomcall-card [data-view="simple"]').click()
+        page.screenshot(path=OUT / "ha-intercom-view.png", full_page=True)
+        page.close()
         shots = [
             ("ha-card-simple.png", phone, "mobile", "dark", "&card=simple"),
             ("ha-card-mobile.png", phone, "mobile", "dark", ""),
@@ -158,6 +167,7 @@ def main() -> int:
             ("ha-settings-stations.png", "Room stations"),
             ("ha-settings-voicemail.png", "Voicemail"),
             ("ha-settings-phone.png", "iPhone app"),
+            ("ha-settings-calls.png", "App calls"),
         ]
         for name, tab in tabs:
             page = browser.new_page(viewport=phone, device_scale_factor=2)

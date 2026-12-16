@@ -13,7 +13,7 @@ can answer from their phone.
 
 <div class="grid" markdown>
 ![Pick a room, hold to talk, and it plays live](assets/demo.gif){ width="260" }
-![The card: rooms, a big talk button and the latest call](assets/ha-card-simple.png){ width="240" }
+![The card: a room picker and a large talk button](assets/ha-intercom-view.png){ width="240" }
 </div>
 
 The real card in a test harness with sample rooms; it shows the interface, not a speaker
@@ -27,7 +27,7 @@ playing ([how screenshots are made](screenshots.md)).
 3. **Add the RoomCall card** to a dashboard, open it in the Home Assistant app or over HTTPS,
    pick a room and hold to talk.
 
-Then check each room once with **More → Settings → Setup and sound tests**.
+Then check each room once with **Settings → Setup and sound tests**.
 [Full setup guide →](home-assistant.md){ .md-button .md-button--primary }
 
 ## What you can do with it

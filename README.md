@@ -24,11 +24,15 @@
 <p align="center">
   <img src="https://raw.githubusercontent.com/daredoole/RoomCall/main/docs/assets/demo.gif" alt="Pick a room, hold to talk, and it plays live" width="300">
   &nbsp;&nbsp;
-  <img src="https://raw.githubusercontent.com/daredoole/RoomCall/main/docs/assets/ha-card-simple.png" alt="The RoomCall card: rooms, a big talk button and the latest call" width="260">
+  <img src="https://raw.githubusercontent.com/daredoole/RoomCall/main/docs/assets/ha-intercom-view.png" alt="The RoomCall card: a room picker and a large talk button" width="260">
 </p>
 
 <p align="center"><sub>The real card in a test harness with sample rooms; it shows the interface, not a speaker playing
 (<a href="https://daredoole.github.io/RoomCall/screenshots/">how screenshots are made</a>).</sub></p>
+
+Choose **Simple** for the big dial or **Advanced** for the full card. RoomCall remembers
+your last view. For a walkie-talkie between two signed-in users, open the card on both
+devices and enable **Settings → App calls**. [How app calls work](https://daredoole.github.io/RoomCall/communication/#app-calls).
 
 ## Get started in three steps
 
@@ -56,7 +60,7 @@ Home Assistant 2026.11 and newer include the Marketplace; older versions use
    Assistant app (or over HTTPS, so the browser allows the microphone), pick a room and hold
    to talk.
 
-Then check each room once: **More → Settings (sliders icon) → Setup and sound tests** plays a
+Then check each room once: **Settings (sliders icon) → Setup and sound tests** plays a
 test sound in each room and asks whether you heard it.
 [Full setup guide →](https://daredoole.github.io/RoomCall/home-assistant/)
 

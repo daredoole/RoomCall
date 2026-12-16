@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import secrets
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.components import websocket_api
@@ -35,7 +36,36 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_job_events)
     websocket_api.async_register_command(hass, ws_live)
     websocket_api.async_register_command(hass, ws_station)
+    websocket_api.async_register_command(hass, ws_app_station)
     websocket_api.async_register_command(hass, ws_session)
+
+
+@websocket_api.websocket_command({vol.Required("type"): "roomcall/app_station"})
+@websocket_api.async_response
+async def ws_app_station(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Register one foreground client without disclosing the HA user directory."""
+    data = hass.data.get(DOMAIN)
+    user = connection.user
+    if data is None or user is None or not user.name or user.system_generated:
+        connection.send_error(msg["id"], "not_ready", "RoomCall")
+        return
+    stations = data.stations
+    station_id = secrets.token_urlsafe(24)
+
+    def emit(event: dict[str, Any]) -> None:
+        connection.send_message(
+            websocket_api.event_message(msg["id"], {**event, "station_id": station_id})
+        )
+
+    try:
+        stations.register(Station(station_id, user.id, "", user.name, emit, connection))
+    except Problem as err:
+        connection.send_error(msg["id"], err.code, err.as_dict(hass)["error"]["message"])
+        return
+    connection.subscriptions[msg["id"]] = lambda: stations.remove(station_id)
+    connection.send_result(msg["id"])
 
 
 @websocket_api.websocket_command(
@@ -77,7 +107,7 @@ async def ws_station(
     {
         vol.Required("type"): "roomcall/session",
         vol.Required("station_id"): str,
-        vol.Required("action"): vol.In(("call", "answer", "signal", "hangup")),
+        vol.Required("action"): vol.In(("call", "answer", "signal", "hangup", "speak", "release")),
         vol.Optional("peer"): str,
         vol.Optional("session_id"): str,
         vol.Optional("signal"): dict,
@@ -92,6 +122,9 @@ async def ws_session(
         connection.send_error(msg["id"], "not_ready", "RoomCall")
         return
     try:
+        station = data.stations.owned(msg["station_id"], connection.user.id)
+        if station.connection is not None and station.connection is not connection:
+            raise Problem("forbidden")
         if msg["action"] == "call":
             session_id = data.stations.invite(
                 msg["station_id"], msg.get("peer", ""), connection.user.id

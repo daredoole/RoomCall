@@ -168,14 +168,30 @@ restoration still need a listening test; see [MA’s announcement documentation]
 ## 3. Add the push-to-talk card
 
 The integration registers the card automatically — no dashboard resource needed. Edit a
-dashboard → **Add card** → **RoomCall**. A card added this way starts with the
-[simple layout](#layouts): rooms, the talk button and the latest call, with everything
-else behind **More**. Set it up in the visual editor, or paste:
+dashboard → **Add card** → **RoomCall**. New cards start in **Simple**. Pick a room and hold the large
+microphone button. Switch to **Advanced** for the previous card, including Type, Ask,
+recent calls and the existing [layout choices](#layouts). Switching leaves a typed
+draft in place. On existing cards Advanced opens first. A reply link opens the
+reply controls without changing the saved view.
+
+![Simple view with the room dial](assets/ha-intercom-view.png){ width="240" }
+
+RoomCall saves the last view locally for each signed-in account, dashboard view,
+card title and room. Two cards with identical titles and rooms on the same page
+share the preference. Clearing site data resets it. When local storage is blocked,
+the switch still works for the current session.
+
+**People** in Simple calls another open card after both users opt in under
+**Settings → App calls**. In Advanced use **Call** for this. The original people
+buttons still select speakers by room presence. [Set up app calls](communication.md#app-calls).
+
+Use the visual editor or start with this configuration.
 
 ```yaml
 type: custom:roomcall-card
 title: Intercom
 # optional:
+initial_view: simple           # simple or advanced, before a user makes a choice
 room: kitchen                  # where this card is; replies come back here
 default_room: basement         # room preselected
 rooms: [kitchen, living_room]  # limit the room buttons
@@ -215,6 +231,8 @@ selected), the card says so instead of sending an empty clip.
 - **Recent calls** can be replayed in the browser, and **Reply** aims the card back at the caller.
 
 ### Layouts
+
+These settings control the **Advanced** view.
 
 <div class="grid" markdown>
 ![Simple: rooms, talk and the latest call](assets/ha-card-simple.png){ width="240" }

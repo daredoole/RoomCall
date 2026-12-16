@@ -108,3 +108,60 @@ async def test_websocket_registration_and_call_handshake(hass, setup_roomcall, h
     await b.close()
     assert (await a.receive_json())["event"]["reason"] == "disconnected"
     await a.close()
+
+
+async def test_app_floor_and_separation(hass, setup_roomcall):
+    stations = hass.data["roomcall"].stations
+    a, b = [], []
+    stations.register(Station("speaker", "user_a", "kitchen", "Kitchen", a.append))
+    stations.register(Station("a", "user_a", "", "First", a.append, object()))
+    stations.register(Station("b", "user_b", "", "Second", b.append, object()))
+    assert [s["id"] for s in stations.list()] == ["speaker"]
+    assert a[-1]["contacts"] == [{"id": "b", "name": "Second"}]
+    with pytest.raises(Problem, match="station_unavailable"):
+        stations.invite("speaker", "b", "user_a")
+    sid = stations.invite("a", "b", "user_a")
+    with pytest.raises(Problem, match="forbidden"):
+        stations.action("a", "user_a", sid, "speak")
+    stations.action("b", "user_b", sid, "answer")
+    stations.action("a", "user_a", sid, "speak")
+    assert b[-1]["type"] == "speaking"
+    stations.action("b", "user_b", sid, "release")
+    with pytest.raises(Problem, match="station_busy"):
+        stations.action("b", "user_b", sid, "speak")
+    stations.action("a", "user_a", sid, "release")
+    assert a[-1]["type"] == b[-1]["type"] == "muted"
+    stations.action("b", "user_b", sid, "speak")
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=31))
+    await hass.async_block_till_done()
+    assert a[-1]["type"] == "muted"
+    stations.action("a", "user_a", sid, "speak")
+    stations.remove("a")
+    assert not stations.sessions and b[-1]["contacts"] == []
+
+
+async def test_app_websocket_identity(hass, setup_roomcall, hass_ws_client, monkeypatch):
+    first, second = await hass_ws_client(hass), await hass_ws_client(hass)
+    await first.send_json({"id": 1, "type": "roomcall/app_station"})
+    event = (await first.receive_json())["event"]
+    assert not event["contacts"]
+    assert (await first.receive_json())["success"]
+    await second.send_json(
+        {
+            "id": 1,
+            "type": "roomcall/session",
+            "station_id": event["station_id"],
+            "action": "call",
+            "peer": "any",
+        }
+    )
+    assert (await second.receive_json())["error"]["code"] == "forbidden"
+
+    def full(station):
+        raise Problem("queue_full")
+
+    monkeypatch.setattr(hass.data["roomcall"].stations, "register", full)
+    await second.send_json({"id": 2, "type": "roomcall/app_station"})
+    assert (await second.receive_json())["error"]["code"] == "queue_full"
+    await first.close()
+    await second.close()
