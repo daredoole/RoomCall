@@ -89,7 +89,8 @@ jobs:
         with:
           ffmpeg-version: "7.0.2"
       - run: ffmpeg -version
-      - run: uv venv && uv pip install "pytest-homeassistant-custom-component==0.13.373" ha-ffmpeg "HAP-python==5.0.0" pytest-cov
+      # The 2026.10 test fixture patches habluetooth.util.recover_adapter, absent in 10.x.
+      - run: uv venv && uv pip install "pytest-homeassistant-custom-component==0.13.373" ha-ffmpeg "HAP-python==5.0.0" pytest-cov "habluetooth==9.0.0"
       - run: uv run python scripts/install_ha_test_deps.py
       - run: uv run pytest tests_ha -q --cov=custom_components/roomcall --cov-fail-under=100 --junitxml=ha-results.xml -o junit_family=xunit1
       - name: Protocol-agent acceptance summary
