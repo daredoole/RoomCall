@@ -276,7 +276,71 @@ async def test_history_and_replay(hass: HomeAssistant, house, hass_client, hass_
     anon = await hass_client_no_auth()
     assert (await anon.get(f"/api/roomcall/history/{call_id}.mp3")).status == 401
     sensor = hass.states.get("sensor.roomcall_last_call")
-    assert sensor.attributes["history"][0]["id"] == call_id
+    assert (
+        not {"history", "text", "from", "target", "delivered", "failed", "skipped"}
+        & sensor.attributes.keys()
+    )
+    assert sensor.attributes["accepted_count"] == 1
+    assert replay.headers["Cache-Control"] == "no-store"
+
+
+async def test_history_grants_and_replay_revocation(
+    hass, house, hass_client, hass_admin_user, hass_read_only_user, hass_read_only_access_token
+):
+    from custom_components.roomcall.core import CallRecord, Delivery
+
+    entry = await _setup(hass)
+    sender = await hass_client()
+    viewer = await hass_client(hass_read_only_access_token)
+    base = "/api/roomcall/history"
+
+    async def ids(client):
+        response = await client.get(base)
+        assert response.headers["Cache-Control"] == "no-store"
+        return [row["id"] for row in (await response.json())["calls"]]
+
+    def add(owner):
+        record = CallRecord(
+            target="Example",
+            kind="talk",
+            message="Synthetic",
+            owner=owner,
+            results=[Delivery(SPEAKERS[0], "Test", True, 5)],
+        )
+        hass.data[DOMAIN].history.add(record, b"sound")
+        return record.call_id
+
+    async def configure(allowed, replay=True):
+        options = {"communication": {"history_listeners": allowed, "replay": replay}}
+        hass.config_entries.async_update_entry(entry, options=options)
+        await hass.async_block_till_done()
+
+    first = add(hass_admin_user.id)
+    assert await ids(viewer) == []
+    assert (await viewer.get(f"{base}/{first}")).status == 404
+    assert await ids(sender) == [first]
+    await configure([hass_read_only_user.id])
+    assert await ids(viewer) == []
+    second = add(hass_admin_user.id)
+    assert await ids(viewer) == [second]
+    assert await (await viewer.get(f"{base}/{second}.mp3")).read() == b"sound"
+    with patch.object(type(hass_read_only_user.permissions), "check_entity", return_value=False):
+        assert await ids(viewer) == []
+        assert (await viewer.get(f"{base}/{second}")).status == 404
+    with patch.object(hass_read_only_user, "system_generated", True):
+        assert await ids(viewer) == []
+    await configure([])
+    assert (await viewer.get(f"{base}/{second}.mp3")).status == 404
+    await configure([hass_read_only_user.id], replay=False)
+    assert await ids(viewer) == []
+    third = add(None)
+    assert await ids(viewer) == [third]
+    assert await ids(sender) == [second, first]
+    assert (await sender.get(f"{base}/{first}")).status == 404
+    assert (await viewer.get(f"{base}/{third}")).status == 404
+    await configure([], replay=True)
+    assert hass.data[DOMAIN].history.audio(first) is None
+    assert all(not record.has_audio for record in hass.data[DOMAIN].history.records())
 
 
 async def test_history_survives_option_reload(hass: HomeAssistant, house):
@@ -319,14 +383,16 @@ async def test_notify_with_reply_skips_the_caller(
     assert not alex  # the caller's own phone
     assert len(sam) == 1
     data = sam[0].data
-    assert data["message"] == "Kitchen → Basement"
+    assert data["message"] == f"{hass_admin_user.name} (Kitchen) → Basement"
     action = data["data"]["actions"][0]
     assert action["title"] == "Reply"
     assert action["uri"] == f"/home-hub/home?roomcall={house['kitchen']}"
 
 
-async def test_transcript_goes_to_history_and_notification(hass: HomeAssistant, house, hass_client):
-    from homeassistant.components import stt
+async def test_transcript_goes_to_history_and_notification(
+    hass: HomeAssistant, house, hass_client, hass_admin_user
+):
+    from custom_components.roomcall.replies import stt
 
     MockConfigEntry(
         domain="mobile_app", data={"device_name": "Sam Phone", "user_id": "x"}
@@ -341,7 +407,7 @@ async def test_transcript_goes_to_history_and_notification(hass: HomeAssistant, 
     engine.internal_async_process_audio_stream.return_value = stt.SpeechResult(
         "dinner is ready", stt.SpeechResultState.SUCCESS
     )
-    with patch("homeassistant.components.stt.async_get_speech_to_text_entity", return_value=engine):
+    with patch.object(stt, "async_get_speech_to_text_entity", return_value=engine):
         client = await hass_client()
         resp = await client.post(
             f"/api/roomcall/talk?target={house['basement']}",
@@ -352,7 +418,7 @@ async def test_transcript_goes_to_history_and_notification(hass: HomeAssistant, 
     await hass.async_block_till_done()
     assert body["transcript"] == "dinner is ready"
     assert hass.data[DOMAIN].history.records()[0].transcript == "dinner is ready"
-    assert "dinner is ready" in sam[0].data["message"]
+    assert sam[0].data["message"] == f"{hass_admin_user.name} → Basement: “dinner is ready”"
 
 
 # --- options flow ---------------------------------------------------------------------

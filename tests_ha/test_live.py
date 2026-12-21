@@ -5,7 +5,9 @@ from __future__ import annotations
 import array
 import asyncio
 import math
+import random
 import shutil
+import subprocess
 
 import pytest
 from custom_components.roomcall.live import LiveStream
@@ -53,6 +55,64 @@ async def test_mp3_reaches_listeners_before_the_caller_stops():
     assert sum(map(len, received)) == len(stream.mp3)
     assert stream.done
     assert len(stream.pcm) == sum(map(len, frames))
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize("chime", [None, "chirp"])
+@pytest.mark.parametrize("duration", [400, 1000])
+async def test_decoded_speech_edges(chime, duration):
+    """Align synthetic speech by its middle to ignore chimes and MP3 encoder padding."""
+    rng = random.Random(719)
+    raw = [rng.uniform(-1, 1) for _ in range(duration * 16 + 4)]
+    samples = [
+        round(1500 * math.sumprod((1, 4, 6, 4, 1), raw[i : i + 5])) for i in range(duration * 16)
+    ]
+    stream = LiveStream(FFMPEG, chime=chime)
+    await stream.start()
+    for i in range(0, len(samples), 640):
+        stream.feed(array.array("h", samples[i : i + 640]).tobytes())
+    stream.end()
+    await stream.wait_done(8)
+    decoded = await asyncio.to_thread(
+        subprocess.check_output,
+        [
+            FFMPEG,
+            "-loglevel",
+            "error",
+            "-f",
+            "mp3",
+            "-i",
+            "pipe:0",
+            "-ac",
+            "1",
+            "-ar",
+            "16000",
+            "-f",
+            "s16le",
+            "pipe:1",
+        ],
+        input=bytes(stream.mp3),
+        timeout=10,
+    )
+    output = array.array("h", decoded).tolist()
+    mid = len(samples) // 2
+    ref = samples[mid : mid + 384]
+    padding = len(output) - len(samples)
+    offset = max(
+        range(padding - 2666, padding + 1600),
+        key=lambda lag: math.sumprod(ref, output[mid + lag : mid + lag + len(ref)]),
+    )
+
+    def relative_gain(i, n):
+        original = samples[i : i + n]
+        window = output[i + offset : i + offset + n]
+        assert len(window) == n
+        return math.sumprod(original, window) / math.sumprod(original, original)
+
+    center = relative_gain(mid, len(ref))
+    assert 0.45 < center < 1.5
+    for i in (0, len(samples) - 64):
+        assert relative_gain(i, 64) >= center * 0.5, f"Missing audio at sample {i}"
 
 
 @needs_ffmpeg

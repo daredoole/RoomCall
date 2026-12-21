@@ -5,8 +5,8 @@
 <h1 align="center">RoomCall</h1>
 
 <p align="center">
-  <b>A push-to-talk intercom for Home Assistant, on the speakers you already own.</b><br>
-  Hold a button and your voice streams to the room you picked while you talk, on Sonos, Google Cast or AirPlay. They can answer from their phone.
+  <b>Call a person or talk to a room from Home Assistant.</b><br>
+  Have a hands-free conversation between two dashboards, or hold a button to speak through Sonos, Google Cast or AirPlay speakers.
 </p>
 
 <p align="center">
@@ -22,17 +22,29 @@
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/daredoole/RoomCall/main/docs/assets/demo.gif" alt="Pick a room, hold to talk, and it plays live" width="300">
-  &nbsp;&nbsp;
-  <img src="https://raw.githubusercontent.com/daredoole/RoomCall/main/docs/assets/ha-intercom-view.png" alt="The RoomCall card: a room picker and a large talk button" width="260">
+  <img src="docs/assets/ha-intercom-view.png" alt="Rooms tab with the room dial" width="245">
+  <img src="docs/assets/ha-phone-invite.png" alt="People tab with phone invitations and text messages" width="245">
+  <img src="docs/assets/ha-phone-ready.png" alt="Connected private call with Mute and Hang up controls" width="245">
 </p>
 
-<p align="center"><sub>The real card in a test harness with sample rooms; it shows the interface, not a speaker playing
-(<a href="https://daredoole.github.io/RoomCall/screenshots/">how screenshots are made</a>).</sub></p>
+<p align="center"><sub>RoomCall dashboard with sample contacts. <a href="docs/screenshots.md">How we capture the UI</a></sub></p>
 
-Choose **Simple** for the big dial or **Advanced** for the full card. RoomCall remembers
-your last view. For a walkie-talkie between two signed-in users, open the card on both
-devices and enable **Settings → App calls**. [How app calls work](https://daredoole.github.io/RoomCall/communication/#app-calls).
+**People** · On both devices, open **Settings → App calls** and allow calls. In
+**Simple → People**, pick a name and tap **Call**. When the other person answers
+and audio connects, both microphones are live. Tap **Mute** to listen privately
+or **Hang up** to end the call. Keep both dashboards visible.
+
+**Walkie-Talkie** · Choose each other and tap **Join**. Hold to speak and release to listen.
+
+**Rooms** · Pick a room and hold the dial to make a speaker announcement.
+[Watch the room demo](docs/assets/demo.gif) or [set up calls and invitations](docs/communication.md#app-calls).
+
+These screenshots show the upcoming 0.28.6 dashboard. Check the
+[latest release](https://github.com/daredoole/RoomCall/releases/latest) for the version available to install.
+
+**Upgrading from 0.24?** The last-call sensor now reports status and counts.
+[Check automations that read message text or history](docs/home-assistant.md#entities)
+before upgrading.
 
 ## Get started in three steps
 
@@ -124,7 +136,8 @@ Two wall tablets can also call each other live as
 - **Quiet when it should be** — Do Not Disturb, quiet hours that skip bedrooms, and **Urgent**
   for when it matters.
 - **Your chime** — walkie-talkie, ding, doorbell… or your own sound, before every call.
-- **Call history** with replay, and transcripts if you add a speech-to-text engine.
+- **Call history** defaults to the sender, with optional shared access and replay.
+  [Review the privacy settings](docs/home-assistant.md#room-history-and-privacy) before enabling it for other accounts.
 - **Card layouts** — simple (new cards), standard, compact, and kiosk for a wall tablet;
   Glass, Material or your dashboard's own theme.
 - **Receivers and TV boxes** — Denon/HEOS receivers and Android/Google TV boxes can be woken

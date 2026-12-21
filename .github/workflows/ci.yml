@@ -89,7 +89,8 @@ jobs:
         with:
           ffmpeg-version: "7.0.2"
       - run: ffmpeg -version
-      - run: uv venv && uv pip install "pytest-homeassistant-custom-component==0.13.373" ha-ffmpeg "HAP-python==5.0.0" pytest-cov
+      # The 2026.10 test fixture patches habluetooth.util.recover_adapter, absent in 10.x.
+      - run: uv venv && uv pip install "pytest-homeassistant-custom-component==0.13.373" ha-ffmpeg "HAP-python==5.0.0" pytest-cov "habluetooth==9.0.0"
       - run: uv run python scripts/install_ha_test_deps.py
       - run: uv run pytest tests_ha -q --cov=custom_components/roomcall --cov-fail-under=100 --junitxml=ha-results.xml -o junit_family=xunit1
       - name: Protocol-agent acceptance summary
@@ -116,7 +117,13 @@ jobs:
           if ! uv run python -c "from playwright.sync_api import sync_playwright; p=sync_playwright().start(); b=p.chromium.launch(); b.close(); p.stop()"; then
             uv run playwright install-deps chromium
           fi
+      - run: node scripts/qa_turn_state.mjs
       - run: uv run python scripts/qa_communication.py
+      - name: Check microphone cleanup and partial frames in Chromium and WebKit
+        timeout-minutes: 5
+        run: |
+          uv run playwright install --with-deps webkit
+          uv run python scripts/qa_capture.py
 
   docs:
     runs-on: ubuntu-latest

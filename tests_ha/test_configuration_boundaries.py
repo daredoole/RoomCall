@@ -38,7 +38,9 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
     ],
     ids=["fresh", "partial"],
 )
-async def test_options_can_submit_collapsed_sections(hass, setup_roomcall, hass_client, saved):
+async def test_options_can_submit_collapsed_sections(
+    hass, setup_roomcall, hass_client, saved, hass_read_only_user
+):
     hass.config_entries.async_update_entry(setup_roomcall, options=saved)
     await hass.async_block_till_done()
     options = hass.config_entries.options
@@ -47,7 +49,7 @@ async def test_options_can_submit_collapsed_sections(hass, setup_roomcall, hass_
     client = await hass_client()
     path = "/api/config/config_entries/options/flow"
 
-    for edit in (False, True):
+    for edit in (False, True, "revoke"):
         response = await client.post(path, json={"handler": setup_roomcall.entry_id})
         assert response.status == 200
         form = await response.json()
@@ -65,6 +67,11 @@ async def test_options_can_submit_collapsed_sections(hass, setup_roomcall, hass_
                     if child.get("required"):
                         assert section_values.get(child["name"]) not in (None, ""), child["name"]
         if edit:
+            if edit == "revoke":
+                assert values["communication"]["history_listeners"] == [hass_read_only_user.id]
+                values["communication"]["history_listeners"] = []
+            else:
+                values["communication"]["history_listeners"] = [hass_read_only_user.id]
             values["chime_options"]["style"] = "rising"
             values["quiet_hours"] = {"start": "21:00:00", "end": "06:00:00"}
         response = await client.post(f"{path}/{form['flow_id']}", json=values)

@@ -163,6 +163,7 @@ def main() -> int:
         # Every Settings tab: setup and sound tests, Siri Shortcuts, room stations, voicemail.
         tabs = [
             ("ha-settings.png", None),
+            ("ha-settings-speakers.png", "Setup and sound tests"),
             ("ha-settings-shortcuts.png", "Siri Shortcuts"),
             ("ha-settings-stations.png", "Room stations"),
             ("ha-settings-voicemail.png", "Voicemail"),

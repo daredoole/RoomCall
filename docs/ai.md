@@ -34,6 +34,35 @@ capabilities; blocked messages must not be automatically promoted to urgent.
 `ask` collects actual satellite responses. The complete contract is in
 [Messages and room stations](communication.md).
 
+The dashboard handles app calls and phone invitations. Leave caller approval,
+invites and answering to the people using the card. The authenticated
+`roomcall/phone` WebSocket command exposes `settings` and `save` for the current
+account. `ring` and `claim` require an app station on the same connection.
+A notification reference can only locate a pending call for its recipient.
+The recipient must still answer through `roomcall/session` before signaling or
+talking. No app calls or invitation details appear in the room station directory.
+
+For hands-free calls both app stations advertise `duplex: true`. The
+server signals this mode on `incoming` and `accepted`. Radio and the phone
+Join shortcut always retain turn controls. With `relay_audio` and
+`numbered_turns` on both peers, an answered session can request `relay`.
+After both send `relay_ready`, each duplex sender can send 40 ms of mono
+16 kHz signed PCM16 little-endian audio per `audio` message, base64 encoded
+in `pcm` without a turn number. A muted sender stops sending frames.
+Keep call audio and invitation references out of logs.
+
+For turn-based calls, both subscriptions may declare `numbered_turns: true`.
+At acceptance the server selects the common mode. In numbered mode, a
+successful `speak` result and the peer's `speaking` event carry the same
+session-scoped positive `turn`. Echo that number on `release`. A stale
+release cannot affect a newer turn. The `muted` event carries the released
+number. Mixed versions keep the previous protocol. The card serializes the
+next request behind the previous release confirmation in both modes.
+It mutes and ends the call if a control reply is missing after four seconds.
+For local comparisons, set `numbered_turns: false` on either card to force
+legacy messages or `fast_invites: false` to load room data before the other
+invitation resources. Neither option bypasses consent.
+
 For a dedicated non-administrator agent account, start with **`roomcall__policy`**
 to discover its RoomCall restrictions. Policies can limit operations, destinations,
 hours, urgency, requested volume and runtime message rate. They add to HA permissions;
@@ -158,7 +187,7 @@ Saving any of these reloads RoomCall automatically.
 
 | Entity | What it tells you |
 |---|---|
-| `sensor.roomcall_last_call` | Last call; attribute `history` has the last 10 (target, from, ok, delivered, failed, skipped, text) |
+| `sensor.roomcall_last_call` | Timestamp, kind, priority, ok, accepted_count, failed_count and skipped_count. Use the send response for individual speakers. |
 | `switch.roomcall_do_not_disturb` | Do Not Disturb |
 | `switch.<announcement>_enabled` | On/off, plus attributes: kind, message, targets, schedule or trigger, `last_played`, `last_error` |
 | `button.<announcement>_play_now` | Press to test an announcement |

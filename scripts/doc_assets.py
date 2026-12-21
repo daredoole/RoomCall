@@ -24,6 +24,10 @@ GROUPS = {
             "scripts/ha_screenshots.py",
             "scripts/qa_communication.py",
             "scripts/qa_app_calls.py",
+            "scripts/qa_turns.py",
+            "scripts/qa_settings.py",
+            "scripts/qa_layout.py",
+            "scripts/qa_radio_timing.py",
         ],
     },
     "standalone": {

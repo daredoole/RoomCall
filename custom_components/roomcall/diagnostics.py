@@ -24,6 +24,7 @@ TO_REDACT = {
     "agent_policies",
     "preferences",
     "household_profiles",
+    "history_listeners",
 }
 
 
@@ -67,6 +68,8 @@ async def async_get_config_entry_diagnostics(
             "quiet_hours_active": data.quiet.start is not None,
             "speech_to_text": bool(data.stt_engine),
             "notify_targets": len(data.notify),
+            "relay_audio": dict(data.stations.relay_counts) if data.stations else {},
+            "phone_routes": data.stations.phones.route_counts() if data.stations else {},
         },
         "rooms": [
             {"area_id": r["area_id"], "name": r["name"], "speakers": len(r["speakers"])}

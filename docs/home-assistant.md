@@ -181,8 +181,15 @@ card title and room. Two cards with identical titles and rooms on the same page
 share the preference. Clearing site data resets it. When local storage is blocked,
 the switch still works for the current session.
 
+In **Simple → Walkie-Talkie**, choose each other and tap **Join** on both
+devices. Each channel lasts up to 15 minutes. Leave it to stop receiving audio.
 **People** in Simple calls another open card after both users opt in under
-**Settings → App calls**. In Advanced use **Call** for this. The original people
+**Settings → App calls**. When the recipient answers and the connection
+opens, both microphones are live. Tap **Mute** or **Unmute** at any time.
+Refresh both dashboards if the call still uses speaking turns.
+Choose **Invite** when a trusted recipient has
+enabled phone invitations and their card is closed. In Advanced use **Call**
+to open the same contact list. The original people
 buttons still select speakers by room presence. [Set up app calls](communication.md#app-calls).
 
 Use the visual editor or start with this configuration.
@@ -254,20 +261,28 @@ button for a wall tablet.
 
 ### Settings panel
 
-Tap the sliders icon next to Talk / Type / Ask for **Settings**:
+Open **Settings** with the sliders button. On a phone, tap a page and use the
+back arrow to return to the menu. On a wide dashboard, switch pages from the sidebar.
 
 <div class="grid" markdown>
-![Setup and sound tests](assets/ha-settings.png){ width="200" }
+![Settings menu](assets/ha-settings.png){ width="200" }
+![Setup and sound tests](assets/ha-settings-speakers.png){ width="200" }
+![App calls](assets/ha-settings-calls.png){ width="200" }
 ![Siri Shortcuts](assets/ha-settings-shortcuts.png){ width="200" }
 ![Room stations](assets/ha-settings-stations.png){ width="200" }
 ![Voicemail](assets/ha-settings-voicemail.png){ width="200" }
+![Connect the iPhone app](assets/ha-settings-phone.png){ width="200" }
 </div>
 
 - **Setup and sound tests** — guided setup (scan, review a plan, apply, undo) and a test
   sound per speaker that you confirm you heard ([details](agent-setup.md)).
+- **App calls** — allow or pause calls here, choose a Companion phone and decide
+  [who can invite you](communication.md).
 - **Siri Shortcuts** — per-room or live-picker shortcuts ([guide](siri-shortcuts.md)).
 - **Room stations** — make this dashboard callable from other dashboards ([details](communication.md#browser-room-stations)).
 - **Voicemail** — appears when voicemail is enabled in the options.
+- **iPhone app** — connect the separate RoomCall app with a QR code. Home Assistant
+  Companion users can set up invitations entirely in **App calls**.
 
 ### To do
 
@@ -438,9 +453,12 @@ Siri, Apple Watch and CarPlay can call this too — see [Siri and Shortcuts](sir
 
 - `notify.roomcall_<room>`: one per room — `notify.send_message` speaks the message there
   (see [Blueprints](blueprints.md#room-notify-entities)).
-- `sensor.roomcall_last_call`: time of the last call, with attributes `target`, `from`, `kind`
-  (`talk`, `message`, `media`), `priority`, `delivered`, `failed`, `skipped`, `text`, and
-  `history` (the last 10 calls).
+- `sensor.roomcall_last_call` reports the time, `kind`, `priority`, `ok`, `accepted_count`,
+  `failed_count` and `skipped_count`. Acceptance alone does not establish audibility.
+  Before upgrading, migrate automations that use the former `target`, `from`, `delivered`,
+  `failed`, `skipped`, `text` or `history` attributes. Use the sending action's response
+  for per-speaker details. Earlier Recorder entries and backups remain subject to their
+  original retention settings.
 - `switch.roomcall_do_not_disturb`: see above.
 - Per announcement (its own device, *Announcement: name*): `button.<name>_play_now` and
   `switch.<name>_enabled`, whose attributes describe the schedule or trigger, targets,
@@ -469,11 +487,29 @@ so Sonos lowers the music instead of stopping it.
 Uploads, history, replays, clips and live call audio require a signed-in Home Assistant user.
 Speakers cannot sign in, so each speaker is handed a signed link that works for two minutes,
 the same way Home Assistant lets speakers fetch its own media. The built-in chime tones are public.
-History holds at most 20 records in memory. Available recording audio expires after
-24 hours (or earlier through eviction/reload); record metadata can remain until
-eviction/reload. The sensor exposes the last 10 records. Optional voicemail and
-durable jobs explicitly persist their own data in HA storage; prepared speech
-uses a separate bounded in-memory cache. See [retention settings](communication.md).
+
+### Room history and privacy
+
+Only the sending HA account sees its room history by default. A message from an automation
+without a sender has no default viewer. An administrator can use **Settings → Devices & services
+→ RoomCall → Configure → Communication** to share future history and replay with named accounts.
+This grants access across **all rooms**, including automated announcements. A shared dashboard
+or the card’s history display setting does not grant access. Each read also checks access to the
+players in the delivery results. Removing a listener blocks future reads of existing entries,
+even after adding them again. A copy already downloaded may remain on that device.
+
+Turn off **Keep room audio in memory for replay** to clear the replay cache and stop retaining
+new replay audio. History holds at most 20 summaries in memory. With replay enabled, cached
+recordings expire after 24 hours or earlier on eviction. Summaries may outlast the audio.
+Both survive an options reload and clear on restart. Short-lived speaker links, configured
+mobile notifications, voicemail and durable jobs have separate lifetimes and audiences.
+See [retention settings](communication.md). Private card-to-card audio never enters room history.
+
+If a selected contact goes offline, select the desired endpoint again. The card can show a
+phone invitation instead. In Advanced, **Settings → App calls → Call diagnostics** can show
+turn times, network jitter, mean buffer delay and cumulative lost packets and concealed
+samples where the browser provides them. These counters describe reception during the call.
+They cannot measure the delay between speaking into one phone and hearing the other.
 
 !!! warning "Keep the internal URL on plain http"
     Speakers download clips from Home Assistant's internal URL. If you put Home Assistant behind

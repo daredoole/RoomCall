@@ -58,7 +58,7 @@ def check_layout(browser) -> None:
             assert_contained(page, fixed=True)
             card.get_by_role("button", name="Settings", exact=True).click()
             expect(card.get_by_role("dialog", name="Settings", exact=True)).to_be_visible()
-            bounds = card.locator("dialog").bounding_box()
+            bounds = card.locator("dialog.rc-settings").bounding_box()
             assert bounds and bounds["x"] >= 0 and bounds["y"] >= 0, bounds
             assert bounds["y"] + bounds["height"] <= 560, bounds
             assert_contained(page, fixed=True)
@@ -292,6 +292,8 @@ def check_large_text(browser) -> None:
         assert dialog.evaluate("e=>e.scrollWidth<=e.clientWidth")
         setup = dialog.get_by_role("tab", name="Setup and sound tests", exact=True)
         setup.focus()
+        page.keyboard.press("ArrowRight")
+        expect(dialog.get_by_role("tab", name="App calls", exact=True)).to_be_focused()
         page.keyboard.press("ArrowRight")
         expect(dialog.get_by_role("tab", name="Siri Shortcuts", exact=True)).to_be_focused()
         page.keyboard.press("Home")

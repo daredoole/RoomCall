@@ -241,6 +241,11 @@ class Setup:
         entry = current_entry(self.hass)
         base = {**entry.data, **entry.options} if entry else found["recommended"]
         desired = merged(base, patch)
+        # A setup proposal must never expand or reset the history audience.
+        if (base.get("communication") or {}).get("history_listeners", []) != (
+            desired.get("communication") or {}
+        ).get("history_listeners", []):
+            raise Problem("invalid_settings", fields=["history_listeners"])
         # Native options overlay initial entry data. Removing an override must
         # show the effective fallback in the review instead of promising an unset.
         if entry:

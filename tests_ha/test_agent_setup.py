@@ -10,6 +10,17 @@ async def call(hass, user, operation, **request):
     return await execute(hass, operation, request, Context(user_id=user.id))
 
 
+async def test_plan_cannot_grant_history(hass, setup_roomcall, hass_admin_user):
+    result = await call(
+        hass,
+        hass_admin_user,
+        "setup",
+        action="plan",
+        settings={"communication": {"history_listeners": [hass_admin_user.id]}},
+    )
+    assert not result["ok"] and "invalid_settings" in str(result)
+
+
 async def test_bootstrap_plan_apply_verify_undo(hass, house, hass_admin_user):
     user = hass_admin_user
     hass.states.async_set("tts.piper", "unknown")

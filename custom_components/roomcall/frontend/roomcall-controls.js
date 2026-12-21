@@ -11,7 +11,7 @@ function randomId() {
 }
 
 export class RoomCallControls {
-  constructor(card, strings) {
+  constructor(card, strings, preloaded = null) {
     this.card = card;
     this.strings = strings;
     this.timers = new Set();
@@ -89,6 +89,147 @@ export class RoomCallControls {
       .communication button:focus-visible,.communication summary:focus-visible {
         outline:2px solid var(--primary-color); outline-offset:3px }
       @media(prefers-reduced-motion:reduce) { button.talk { transition:none } }
+      /* Common navigation and form surfaces for the six settings pages. */
+      .communication .rc-settings {
+        --line:color-mix(in srgb,var(--primary-text-color) 13%,transparent);
+        --group:color-mix(in srgb,var(--primary-text-color) 5%,var(--card-background-color));
+        --accent-bg:color-mix(in srgb,var(--primary-color) 16%,var(--card-background-color));
+        --inset:22px;
+        width:min(960px,calc(100vw - 40px));height:min(756px,calc(100dvh - 44px));
+        background:var(--card-background-color);backdrop-filter:var(--rc-blur,none);
+        border-color:var(--line);border-radius:24px;font-family:var(--rc-font,inherit);
+        font-size:1rem;text-align:start;overflow:hidden;overflow-wrap:anywhere }
+      .rc-settings * {box-sizing:border-box}
+      .rc-settings>.settings-heading {padding:12px var(--inset);border-color:var(--line)}
+      .rc-settings>.settings-heading h2 {font-size:1.24rem;letter-spacing:-.025em;line-height:1.27}
+      .rc-settings>.settings-heading .chip {justify-content:center;border:0;border-radius:50%;
+        padding:0;min-width:44px;background:var(--group);--mdc-icon-size:21px}
+      .rc-settings .settings-stage {display:grid;grid-template-columns:minmax(205px,29%) minmax(0,1fr);min-height:0}
+      .rc-settings .settings-body {padding:var(--inset);overscroll-behavior:contain;scroll-padding:14px}
+      .rc-settings .settings-stage>[role=tablist] {display:flex;flex-direction:column;flex-wrap:nowrap;
+        padding:16px 10px;gap:5px;overflow:auto;overscroll-behavior:contain;border-inline-end:1px solid var(--line)}
+      .rc-settings [role=tablist] button[role=tab] {display:grid;grid-template-columns:36px minmax(0,1fr);
+        align-items:center;gap:10px;min-height:58px;flex:none;width:100%;padding:10px;border:0;
+        background:none;color:var(--primary-text-color);cursor:pointer;font:inherit;font-size:.92rem;font-weight:550;
+        line-height:1.28;border-radius:14px;text-align:start;white-space:normal}
+      .rc-settings [role=tablist] [role=tab][aria-selected=true] {background:var(--accent-bg);font-weight:680}
+      .rc-settings [role=tablist] [role=tab]:hover {background:var(--group)}
+      .rc-settings .nav-mark,.rc-settings .speaker-mark {display:grid;place-items:center;
+        width:36px;height:36px;border-radius:11px;background:var(--group);--mdc-icon-size:21px}
+      .rc-settings [aria-selected=true] .nav-mark,.rc-settings .nav-mark {
+        background:var(--rc-selected,var(--primary-color));color:var(--rc-on-selected,var(--text-primary-color))}
+      :host([appearance="glass"]) .rc-settings .nav-mark {background:var(--mark,#087aec);color:white}
+      :host([appearance="glass"]) .rc-settings [data-panel="app_calls"] {--mark:#078371}
+      :host([appearance="glass"]) .rc-settings [data-panel="shortcuts"] {--mark:#7254d4}
+      :host([appearance="glass"]) .rc-settings [data-panel="stations"] {--mark:#b95416}
+      :host([appearance="glass"]) .rc-settings [data-panel="voicemail"] {--mark:#c13360}
+      :host([appearance="glass"]) .rc-settings [data-panel="phone"] {--mark:#516179}
+      .rc-settings .nav-arrow,.rc-settings .settings-back,.rc-settings .nav-caption {display:none}
+      .rc-settings .settings-body:before {content:attr(data-title);display:block;font-size:1.45rem;
+        line-height:1.25;letter-spacing:-.025em;font-weight:670;margin-bottom:18px}
+      .rc-settings .settings-result:not(:empty),.rc-settings .wizard-status:not(:empty) {
+        border-inline-start:3px solid var(--primary-color);padding:4px 10px;line-height:1.45;font-size:.9rem}
+      .rc-settings .settings-result:not(:empty) {margin-block-end:12px}
+      .rc-settings .panel-section,.rc-settings .setup-wizard fieldset,
+      .rc-settings .setup-review:not(:empty),.rc-settings .wizard-audio,.rc-settings .shortcut-fields {
+        margin:0;padding:16px;min-width:0;background:var(--group);border:1px solid var(--line);
+        border-radius:18px;display:grid;gap:13px}
+      .rc-settings .panel-section h3,.rc-settings .setup-wizard strong {font-size:1.03rem;letter-spacing:-.012em;line-height:1.25}
+      .rc-settings .panel-field,.rc-settings .setup-wizard label,.rc-settings .shortcut-builder label {
+        font-size:.92rem;line-height:1.4;color:var(--primary-text-color)}
+      .rc-settings :is(.panel-note,.muted,.shortcut-instructions,.shortcut-builder>p) {
+        font-size:.87rem;line-height:1.5;color:var(--secondary-text-color)}
+      .rc-settings .settings-body :is(select,input[type=number],input[type=search],input[type=password]){
+        min-width:0;width:100%;font:inherit;font-size:16px;min-height:46px;line-height:1.35;
+        padding:10px 12px;border:1px solid var(--line);border-radius:12px;color:var(--primary-text-color);
+        background:var(--card-background-color);text-overflow:ellipsis}
+      .rc-settings .settings-body :is(input,select,button,a,summary):focus-visible{
+        outline:2px solid var(--primary-color);outline-offset:2px}
+      .rc-settings .settings-body .chip {white-space:normal;line-height:1.25;justify-content:center;
+        font-size:.9rem;min-height:44px;text-align:center;padding:10px 14px;border-radius:12px;
+        background:var(--group);border:1px solid var(--line);gap:7px}
+      .rc-settings .settings-body .chip.primary-action {color:var(--rc-on-selected,var(--text-primary-color));
+        background:var(--rc-selected,var(--primary-color));font-weight:650;min-height:48px}
+      .rc-settings .settings-body .chip:hover {box-shadow:inset 0 0 0 1px var(--primary-color)}
+      .rc-settings .settings-body :is(.phone-qr,.setup-wizard form,.panel-section,.wizard-audio,.setup-content,.shortcut-builder){min-width:0;gap:14px}
+      .rc-settings .settings-body :is(.setup-wizard form,.wizard-audio,.panel-section,.shortcut-builder,.shortcut-fields,.shortcut-instructions){
+        grid-template-columns:minmax(0,1fr)}
+      .rc-settings .setup-wizard {margin:0;gap:14px}
+      .rc-settings .setup-wizard :is(.setup-review,.wizard-status,nav,.wizard-tests):empty {display:none}
+      .rc-settings .setup-wizard nav {margin:0;gap:10px}
+      .rc-settings .setup-wizard nav>* {flex:1 1 175px}
+      .rc-settings .setup-wizard .speaker-list {padding:0 13px;gap:0;grid-template-columns:minmax(0,1fr)}
+      .rc-settings .speaker-list legend {font-size:1rem;font-weight:650;padding:0 6px}
+      .rc-settings .setup-wizard label.speaker-choice {display:grid;grid-template-columns:36px minmax(0,1fr) 22px;
+        padding:12px 0;gap:11px;cursor:pointer}
+      .rc-settings .speaker-choice+.speaker-choice,.rc-settings .message-row+.message-row,
+      .rc-settings .quick-tests .test-row+.test-row {border-top:1px solid var(--line)}
+      .rc-settings .speaker-copy {display:grid;gap:3px}
+      .rc-settings .speaker-copy b {font-size:.98rem;line-height:1.3;font-weight:600}
+      .rc-settings .speaker-copy small {font-size:.82rem;color:var(--secondary-text-color)}
+      .rc-settings input[type=checkbox]:not(.call-switch) {width:21px;height:21px;margin:0;accent-color:var(--primary-color)}
+      .rc-settings .speaker-choice:has(input:checked) .speaker-mark{background:var(--accent-bg)}
+      .rc-settings .speaker-choice:has(input:disabled) {cursor:default}
+      .rc-settings .wizard-tools {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+      .rc-settings .wizard-tools .chip {flex:1 1 130px}
+      .rc-settings .speaker-filter {display:flex;gap:8px;align-items:center}
+      .rc-settings .speaker-filter output {flex:none;border-radius:12px;background:var(--group);
+        padding:7px 10px;font-variant-numeric:tabular-nums;font-size:.9rem}
+      .rc-settings .setup-review ul {margin:0;list-style:none;padding:0;line-height:1.42}
+      .rc-settings .setup-review li {padding-block:7px}
+      .rc-settings .setup-review li+li {border-top:1px solid var(--line)}
+      .rc-settings .wizard-tests p {margin:0;padding:9px 0;border-bottom:1px solid var(--line);font-size:.93rem}
+      .rc-settings .wizard-tests .test-row {margin-top:12px}
+      .rc-settings .quick-tests {display:grid;gap:0;margin-top:20px}
+      .rc-settings .quick-tests .test-row {padding:10px 0;gap:8px}
+      .rc-settings .quick-tests .test-row span {flex:1 1 100px;font-size:.95rem}
+      .rc-settings .quick-tests .test-row .chip {flex:0 1 auto}
+      .rc-settings .shortcut-builder .remote-consent {flex-direction:row-reverse;justify-content:flex-end;min-height:44px;align-items:center}
+      .rc-settings .shortcut-builder>section:not(.shortcut-fields){display:grid;gap:14px}
+      .rc-settings .shortcut-instructions {counter-reset:item;gap:10px}
+      .rc-settings .shortcut-instructions p {display:flex;align-items:baseline;gap:12px}
+      .rc-settings .shortcut-instructions p:before {counter-increment:item;content:counter(item);
+        display:grid;place-items:center;min-width:26px;height:26px;border-radius:50%;font-weight:650;
+        background:var(--accent-bg);color:var(--primary-text-color)}
+      .rc-settings .message-row {display:grid;gap:10px;min-width:0;padding-block:10px}
+      .rc-settings .message-row p {margin:0;line-height:1.5;white-space:pre-wrap}
+      .rc-settings .message-row .test-row {justify-content:space-between}
+      .rc-settings .settings-body .destructive {color:var(--error-color);background:none}
+      .rc-settings .settings-body .phone-qr {padding:10px;background:white;border-radius:18px;margin:6px auto}
+      .rc-settings .phone-connection {text-align:center}
+      .rc-settings .phone-connection h3,.rc-settings .mail-list h3 {display:none}
+      .rc-settings .station-heading {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+      .rc-settings .station-heading h3 {margin:0}
+      .rc-settings .station-heading .chip {background:none;border:0;padding-inline:0}
+      @media(max-width:700px) {
+        :host([appearance]) .communication dialog.rc-settings,.communication .rc-settings {--inset:16px;width:100%;margin:auto 0 0;
+          max-height:calc(100dvh - max(8px,env(safe-area-inset-top)));height:fit-content;border-radius:24px 24px 0 0}
+        .rc-settings>.settings-heading {gap:8px;padding:12px var(--inset)}
+        .rc-settings>.settings-heading h2 {flex:1;font-size:1.15rem}
+        .rc-settings .settings-stage {grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);overflow:hidden}
+        .rc-settings .settings-stage>[role=tablist],.rc-settings .settings-body {min-height:0;
+          padding:10px var(--inset) max(22px,env(safe-area-inset-bottom))}
+        .rc-settings .settings-stage>[role=tablist] {border:none;gap:0}
+        .rc-settings [role=tablist] button[role=tab] {grid-template-columns:40px minmax(0,1fr) 20px;
+          gap:14px;background:none!important;padding:14px 4px;border-radius:0;border-bottom:1px solid var(--line);
+          font-size:1rem;font-weight:620}
+        .rc-settings [role=tablist] button[role=tab]:last-child{border-bottom:0}
+        .rc-settings [role=tablist] button[role=tab]:hover{background:var(--group)!important}
+        .rc-settings .nav-mark {width:40px;height:40px;border-radius:13px}
+        .rc-settings .nav-arrow {display:inline-flex;color:var(--secondary-text-color);--mdc-icon-size:20px}
+        .rc-settings .nav-caption {display:block;font-size:.83rem;font-weight:420;line-height:1.35;
+          margin-top:3px;color:var(--secondary-text-color)}
+        .rc-settings .settings-body:before,.rc-settings:not(.is-index) .settings-stage>[role=tablist],
+        .rc-settings.is-index .settings-body {display:none}
+        .rc-settings:not(.is-index) .settings-back {display:inline-flex}
+        .rc-settings .settings-body {padding-top:16px}
+      }
+      @media(max-width:330px) {
+        :host([appearance]) .communication dialog.rc-settings,.communication .rc-settings {--inset:11px}
+        .rc-settings .settings-body :is(.panel-section,.wizard-audio,.shortcut-fields){padding:11px}
+        .rc-settings .setup-wizard label.speaker-choice {grid-template-columns:minmax(0,1fr) 22px}
+        .rc-settings .speaker-mark {display:none}
+      }
     `;
     this.root.append(style);
     this.nav = document.createElement("nav");
@@ -134,6 +275,8 @@ export class RoomCallControls {
     this.timeline.hidden = true;
     this.jobActions = document.createElement("nav");
     this.dialog = document.createElement("dialog");
+    this.dialog.className = "rc-settings";
+    this.compact = matchMedia("(max-width:700px)");
     this.dialog.setAttribute("aria-label", this.t("settings"));
     const heading = document.createElement("header");
     heading.className = "settings-heading";
@@ -143,12 +286,19 @@ export class RoomCallControls {
     close.setAttribute("aria-label", this.t("close")); close.textContent = "";
     const closeIcon = document.createElement("ha-icon"); closeIcon.setAttribute("icon", "mdi:close");
     close.append(closeIcon);
-    heading.append(title, close);
+    this.settingsTitle = title;
+    this.back = this.button("settings_back", () => this.settingsTab(null));
+    this.back.setAttribute("aria-label", this.t("settings_back"));
+    this.back.classList.add("settings-back");
+    this.back.replaceChildren(this.icon("chevron-left"));
+    heading.append(this.back, title, close);
     const body = document.createElement("div");
     body.className = "settings-body";
+    this.settingsBody = body;
     const tabs = document.createElement("nav");
     tabs.setAttribute("aria-label", this.t("settings"));
     tabs.setAttribute("role", "tablist");
+    tabs.setAttribute("aria-orientation","vertical");
     const prefix = `roomcall-${randomId()}`;
     this.panels = {};
     for (const key of ["setup", "shortcuts", "stations", "voicemail", "phone"]) {
@@ -158,6 +308,8 @@ export class RoomCallControls {
       panel.id = `${prefix}-${key}`;
       this.panels[key] = panel;
       const button = this.button(key, () => this.settingsTab(key));
+      this.decorateTab(button, key);
+      button.hidden = key === "voicemail";
       button.dataset.panel = key;
       button.id = `${prefix}-${key}-tab`;
       button.setAttribute("role", "tab");
@@ -170,17 +322,23 @@ export class RoomCallControls {
     tabs.addEventListener("keydown", event => {
       const items = [...tabs.children].filter(button => !button.hidden);
       const index = items.indexOf(event.target);
-      if (index < 0 || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+      if (index < 0 || !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) return;
       event.preventDefault();
       const next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1
-        : (index + (event.key === "ArrowRight" ? 1 : -1) + items.length) % items.length;
-      this.settingsTab(items[next].dataset.panel); items[next].focus();
+        : (index + (["ArrowRight","ArrowDown"].includes(event.key) ? 1 : -1) + items.length) % items.length;
+      if (!this.compact.matches) this.settingsTab(items[next].dataset.panel);
+      items[next].focus();
     });
     this.settingsStatus = document.createElement("div");
     this.settingsStatus.setAttribute("role", "status");
     this.settingsStatus.className = "settings-result";
-    body.append(tabs, this.settingsStatus, ...Object.values(this.panels));
-    this.dialog.append(heading, body);
+    body.append(this.settingsStatus, ...Object.values(this.panels));
+    const stage = document.createElement("div");
+    stage.className = "settings-stage";
+    stage.append(tabs, body);
+    this.dialog.append(heading, stage);
+    this.resizeSettings = () => this.settingsTab(this.activeTab || (this.compact.matches ? null : "setup"));
+    this.compact.addEventListener("change", this.resizeSettings);
     this.setup = document.createElement("div");
     this.setup.className = "setup-content";
     this.quickTests = document.createElement("div");
@@ -205,26 +363,70 @@ export class RoomCallControls {
     this.settingsRoot.append(this.dialog);
     card.shadowRoot.querySelector(".history").before(this.settingsRoot);
     this.mode("talk");
-    this.refresh().catch((error) => this.error(error));
+    const discover = () => this.refresh().catch(error => { if (!this.closed) this.error(error); });
+    if (!preloaded) discover();
     this.settingsTab("setup");
-    if (card._configured === false) this.openSettings();
+    if (card._configured === false) this.openSettings("setup");
     const version = new URL(import.meta.url).searchParams.get("v") || "";
-    import(`./roomcall-views.js?v=${version}`).then(({ mountViews }) => {
+    if (preloaded) {
+      this.views = preloaded.mountViews(this, StationClient);
+      // Let the invitation's station subscription and claim run first.
+      const timer = setTimeout(() => {
+        this.timers.delete(timer);
+        if (this.closed) return;
+        card._loadHistory();
+        card._loadTasks();
+        discover();
+      }, 500);
+      this.timers.add(timer);
+    } else import(`./roomcall-views.js?v=${version}`).then(({ mountViews }) => {
       if (!this.closed) this.views = mountViews(this, StationClient);
     }).catch(error => console.warn("RoomCall views", error));
   }
 
+  icon(name) {
+    const icon = document.createElement("ha-icon");
+    icon.setAttribute("icon", "mdi:" + name);
+    icon.setAttribute("aria-hidden", "true");
+    return icon;
+  }
+  decorateTab(button, key) {
+    button.classList.remove("chip");
+    const icons = {setup:"speaker-multiple",app_calls:"radio-handheld",shortcuts:"layers-outline",
+      stations:"microphone-outline",voicemail:"voicemail",phone:"qrcode-scan"};
+    const mark = document.createElement("span");
+    mark.className = "nav-mark";
+    mark.append(this.icon(icons[key]));
+    const copy = document.createElement("span"), caption = document.createElement("small");
+    copy.textContent = this.t(key);
+    caption.className = "nav-caption";
+    caption.textContent = this.t("nav_" + key);
+    copy.append(caption);
+    const arrow = this.icon("chevron-right");
+    arrow.className = "nav-arrow";
+    button.setAttribute("aria-label", this.t(key));
+    button.replaceChildren(mark, copy, arrow);
+  }
   settingsTab(key) {
+    const previous = this.activeTab;
+    this.activeTab = key;
+    this.dialog.classList.toggle("is-index", !key);
+    this.settingsTitle.textContent = this.t(key && this.compact.matches ? key : "settings");
+    this.settingsBody.dataset.title = key ? this.t(key) : "";
+    this.settingsBody.scrollTop = 0;
+    this.settingsStatus.textContent = "";
     for (const [name, panel] of Object.entries(this.panels)) panel.hidden = name !== key;
     for (const button of this.settingsTabs.children) {
       const selected = button.dataset.panel === key;
       button.setAttribute("aria-selected", String(selected));
-      button.tabIndex = selected ? 0 : -1;
+      button.tabIndex = selected || !key ? 0 : -1;
+      if (!key && previous === button.dataset.panel && this.dialog.open) button.focus();
     }
+    if (key && this.compact.matches && this.dialog.open) this.back.focus({preventScroll:true});
   }
-  openSettings() {
+  openSettings(key) {
     this.card._stop({ preventDefault() {} });
-    this.settingsStatus.textContent = "";
+    this.settingsTab(key || (this.compact.matches ? null : "setup"));
     if (!this.dialog.open) this.dialog.showModal();
     this.refresh().catch(error => this.error(error));
   }
@@ -262,8 +464,10 @@ export class RoomCallControls {
       open.className = "chip small primary-action phone-open";
       open.href = link;
       open.textContent = this.t("phone_open");
-      this.panels.phone.replaceChildren(this.section("phone", this.note(this.t("phone_intro")), code, open,
-        this.note(this.t("phone_hint"))));
+      const connection = this.section("phone", this.note(this.t("phone_intro")), code, open,
+        this.note(this.t("phone_hint")));
+      connection.classList.add("phone-connection");
+      this.panels.phone.replaceChildren(connection);
     } catch (error) { this.panels.phone.replaceChildren(this.note(error.message || String(error))); }
   }
   section(key, ...children) {
@@ -403,27 +607,44 @@ export class RoomCallControls {
     this.shortcutBuilder.rooms(this.capabilities.rooms || this.capabilities.areas.map(a => ({area_id:a.id,name:a.name})));
     this.setup.replaceChildren();
     this.quickTests.replaceChildren();
+    if (this.capabilities.endpoints.some(e => e.selected)) {
+      const heading = document.createElement("h3");
+      heading.textContent = this.t("test_each_room");
+      this.quickTests.append(heading);
+    } else this.quickTests.append(this.note(this.t("empty")));
     this.quickTests.hidden = this.wizard.active?.state === "applied";
     for (const endpoint of this.capabilities.endpoints.filter((e) => e.selected)) {
       const row = document.createElement("div");
       row.className = "test-row";
       const name = document.createElement("span");
       name.textContent = endpoint.name;
-      row.append(name, this.button("test", async () => {
+      const play = this.button("test", async () => {
+        if (play.disabled) return;
+        play.disabled = true;
+        try {
         const job = await this.command("sound_test", { speaker: endpoint.entity_id });
-        this.watch(job.id, () => {
+        this.watch(job.id, result => {
+          play.disabled = false;
+          if (result.state !== "completed") {
+            this.settingsStatus.textContent = result.error?.message || this.t("provider_failed");
+            return;
+          }
+          row.replaceChildren(name, play);
           for (const heard of [true, false]) row.append(this.button(heard ? "heard" : "silent", async () => {
             await this.command("confirm_test", { id: job.id, heard });
             await this.refresh();
           }));
-        });
-      }));
+        }, undefined, () => { play.disabled = false; });
+        } catch (error) { play.disabled = false; throw error; }
+      });
+      play.prepend(this.icon("play-circle-outline"));
+      row.append(name, play);
       if (endpoint.sound_test) row.append(document.createTextNode(this.t(endpoint.sound_test.heard ? "heard" : "silent")));
       this.quickTests.append(row);
     }
     const room = this.select("station_room");
     room.append(...this.capabilities.areas.map((a) => new Option(a.name, a.id)));
-    if (this.card._config.room) room.value = this.card._config.room;
+    if (this.station?.room || this.card._config.room) room.value = this.station?.room || this.card._config.room;
     const peers = this.select("call_station");
     const others = this.capabilities.stations.filter((s) => s.id !== this.station?.id);
     peers.append(...others.map((s) => new Option(s.name, s.id)));
@@ -432,24 +653,46 @@ export class RoomCallControls {
       await this.station.call(peers.value);
       this.dialog.close();
     });
-    call.disabled = !others.length;
+    call.disabled = !others.length || !this.station;
+    call.classList.add("primary-action");
     const empty = this.note(this.t("no_stations"));
     empty.hidden = Boolean(others.length);
     peers.hidden = !others.length;
-    this.setup.append(
-      this.section("station", this.field("station_room", room), this.button("connect_station", async () => {
-        if (this.station) await this.station.close();
-        this.station = new StationClient(this);
-        await this.station.register(room.value);
+    room.disabled = !!this.station;
+    const connect = this.button(this.station ? "station_disable" : "connect_station", async () => {
+      if (connect.disabled) return;
+      connect.disabled = true;
+      try {
+        if (this.station) {
+          await this.station.close();
+          this.station = null;
+        } else {
+          const station = new StationClient(this);
+          try { await station.register(room.value); }
+          catch (error) { await station.close(); throw error; }
+          if (this.closed) return station.close();
+          this.station = station;
+        }
         await this.refresh();
-      })),
-      this.section("call_station", empty, peers, call),
-      this.button("refresh", () => this.refresh()));
+      } finally { connect.disabled = false; }
+    });
+    connect.disabled = !room.value && !this.station;
+    room.onchange = () => {connect.disabled = !room.value;};
+    connect.classList.add(this.station ? "destructive" : "primary-action");
+    const remote = this.section("call_station", empty, peers, call);
+    const heading = document.createElement("div");
+    heading.className = "station-heading";
+    heading.append(remote.firstElementChild, this.button("refresh", () => this.refresh()));
+    remote.prepend(heading);
+    call.hidden = !others.length;
+    this.setup.append(this.section("station",this.note(this.t("station_help")),
+      this.field("station_room", room), connect), remote);
     this.settingsTabs.querySelector('[data-panel="voicemail"]').hidden = !this.capabilities.features.voicemail;
     if (this.capabilities.features.voicemail) {
       const mail = await this.command("voicemail");
       const list = this.section("voicemail");
-      if (!mail.messages.length) list.append(this.note(this.t("empty")));
+      list.classList.add("mail-list");
+      if (!mail.messages.length) list.append(this.note(this.t("mail_empty")));
       for (const item of mail.messages) {
         const row = document.createElement("div");
         row.className = "message-row";
@@ -457,13 +700,27 @@ export class RoomCallControls {
         message.textContent = item.message;
         const actions = document.createElement("div");
         actions.className = "test-row";
-        actions.append(this.button("replay", async () => {
+        const replay = this.button("replay", async () => {
           const job = await this.command("voicemail", { action: "replay", id: item.id });
           this.watch(job.id);
-        }), this.button("delete", async () => {
+        });
+        replay.prepend(this.icon("play-circle-outline"));
+        const remove = this.button("delete", () => {
+          actions.replaceChildren(cancel, confirm);
+          cancel.focus();
+        });
+        remove.classList.add("destructive");
+        const cancel = this.button("cancel", () => { actions.replaceChildren(replay, remove); remove.focus(); });
+        const confirm = this.button("mail_confirm", async () => {
+          if (confirm.disabled) return;
+          cancel.disabled = confirm.disabled = true;
+          try {
           await this.command("voicemail", { action: "delete", id: item.id });
           await this.refresh();
-        }));
+          } finally { cancel.disabled = confirm.disabled = false; }
+        });
+        confirm.classList.add("destructive");
+        actions.append(replay, remove);
         row.append(message, actions);
         list.append(row);
       }
@@ -472,6 +729,7 @@ export class RoomCallControls {
   }
   close() {
     this.closed = true;
+    this.compact.removeEventListener("change", this.resizeSettings);
     for (const timer of this.timers) clearTimeout(timer);
     this.timers.clear();
     this.views?.dispose();
@@ -511,6 +769,19 @@ class SetupWizard {
       this.run(() => this.plan());
     });
     this.speakers = document.createElement("fieldset");
+    this.speakers.className = "speaker-list";
+    const filter = document.createElement("div");
+    filter.className = "speaker-filter";
+    this.search = document.createElement("input");
+    this.search.type = "search";
+    this.search.placeholder = this.t("speaker_find");
+    this.search.setAttribute("aria-label", this.t("speaker_find"));
+    this.count = document.createElement("output");
+    this.count.setAttribute("aria-label", this.t("speaker_selected"));
+    this.search.oninput = () => this.filterSpeakers();
+    this.speakers.onchange = () => this.filterSpeakers();
+    this.noMatches = controls.note(this.t("speaker_none"));
+    filter.append(this.search, this.count);
     const legend = document.createElement("legend");
     legend.textContent = this.t("setup_speakers");
     this.speakers.append(legend);
@@ -542,14 +813,14 @@ class SetupWizard {
     const rateLabel = document.createElement("label");
     rateLabel.textContent = this.t("setup_speech_rate");
     rateLabel.append(this.rate);
-    this.form.append(
-      this.speakers,
-      engineLabel,
-      rateLabel,
-      volumeLabel,
-      mediaLabel,
-      this.button("create_plan", () => this.plan()),
-    );
+    const audio = document.createElement("section");
+    audio.className = "wizard-audio";
+    const audioTitle = document.createElement("strong");
+    audioTitle.textContent = this.t("speaker_audio");
+    audio.append(audioTitle,engineLabel, rateLabel, volumeLabel, mediaLabel);
+    this.create = this.button("create_plan", () => this.plan());
+    this.form.append(filter, this.speakers, this.noMatches, audio, this.create);
+    this.form.hidden = true;
     this.form.addEventListener("input", () => {
       this.active = null;
       this.review.replaceChildren();
@@ -563,19 +834,41 @@ class SetupWizard {
     this.review.className = "setup-review";
     this.actions = document.createElement("nav");
     this.tests = document.createElement("div");
+    this.tests.className = "wizard-tests";
+    const tools = document.createElement("div");
+    tools.className = "wizard-tools";
+    const scan = this.button("scan_devices", () => this.scan());
+    scan.prepend(controls.icon("refresh"));
+    const diagnose = this.button("diagnose_setup", () => this.diagnose());
+    diagnose.prepend(controls.icon("stethoscope"));
+    tools.append(scan, diagnose);
     this.root.append(
       title,
-      this.button("scan_devices", () => this.scan()),
-      this.button("diagnose_setup", () => this.diagnose()),
       this.status,
-      this.edit,
-      this.form,
       this.resume,
+      this.form,
       this.review,
-      this.actions,
       this.tests,
+      this.actions,
+      this.edit,
+      tools,
     );
+    this.resume.hidden = true;
+    if (controls.card._hass?.user?.is_admin === false) {
+      this.root.hidden = true;
+      return;
+    }
     this.run(() => this.scan());
+  }
+  filterSpeakers() {
+    const term = this.search.value.trim().toLocaleLowerCase();
+    const rows = [...this.speakers.querySelectorAll("label")];
+    for (const row of rows) row.hidden = !row.textContent.toLocaleLowerCase().includes(term);
+    this.noMatches.hidden = rows.some(row => !row.hidden);
+    const total = this.speakers.querySelectorAll("input:enabled").length;
+    const checked = this.speakers.querySelectorAll("input:enabled:checked").length;
+    this.count.textContent = checked + " / " + total;
+    this.create.disabled = !checked;
   }
   button(key, action) {
     return this.controls.button(key, () => this.run(action));
@@ -614,10 +907,22 @@ class SetupWizard {
         ? this.t(`setup_route_${item.route}`) : this.t("setup_route_player");
       const status = this.t(item.available ? "setup_available"
         : item.recently_available ? "setup_recently_available" : "setup_saved_unavailable");
-      label.append(input, document.createTextNode(` ${item.name} · ${route} · ${status}`));
-      if (item.control_only) label.append(document.createTextNode(`. ${this.t("setup_control_only")}`));
+      label.className = "speaker-choice";
+      const mark = document.createElement("span"), copy = document.createElement("span");
+      mark.className = "speaker-mark";
+      mark.append(this.controls.icon(item.control_only ? "remote" : item.route === "cast" ? "cast" : "speaker"));
+      copy.className = "speaker-copy";
+      const name = document.createElement("b"), hint = document.createElement("small");
+      name.textContent = item.name;
+      hint.textContent = route + " · " + (item.control_only ? this.t("setup_control_only") : status);
+      input.setAttribute("aria-label", item.name + " · " + hint.textContent);
+      copy.append(name, hint);
+      label.append(mark, copy, input);
       this.speakers.append(label);
     }
+    this.search.value = "";
+    this.filterSpeakers();
+    this.form.hidden = false;
     this.engine.replaceChildren(
       new Option(this.t("choose_tts"), ""),
       ...discovery.tts_engines.map((e) => new Option(e.name, e.entity_id)),
@@ -647,7 +952,7 @@ class SetupWizard {
       this.show(this.plans.find((p) => p.id === this.resume.value));
   }
   async plan() {
-    if (!this.form.reportValidity()) return;
+    if (this.create.disabled || !this.form.reportValidity()) return;
     const settings = {
       speakers: [...this.speakers.querySelectorAll("input:checked")].map(
         (i) => i.value,
@@ -661,6 +966,7 @@ class SetupWizard {
       media_only: this.mediaOnly.checked,
     });
     this.show(result.plan);
+    this.controls.settingsBody.scrollTop = 0;
   }
   show(plan) {
     this.active = plan;
@@ -671,7 +977,9 @@ class SetupWizard {
     this.edit.hidden = false;
     this.controls.quickTests.hidden = plan.state === "applied";
     for (const input of this.speakers.querySelectorAll("input"))
-      input.checked = plan.settings.speakers.includes(input.value);
+      input.checked = !input.disabled && plan.settings.speakers.includes(input.value);
+    this.search.value = "";
+    this.filterSpeakers();
     this.engine.value = plan.settings.tts_engine || "";
     this.volume.value = plan.settings.volume ?? "";
     this.rate.value = plan.settings.speech_rate ?? "";
@@ -862,24 +1170,52 @@ class StationClient {
     controls.root.append(this.panel);
   }
   async register(room) {
+    this.room = room;
+    this.connection = this.controls.card._hass.connection;
+    this.stop = () => this.hangup();
+    this.hide = () => { if (document.hidden) this.stop(); };
+    this.connection.addEventListener?.("disconnected", this.stop);
+    document.addEventListener("visibilitychange", this.hide);
+    window.addEventListener("pagehide", this.stop);
     const name = this.controls.capabilities.areas.find((a) => a.id === room)?.name || room;
-    this.unsubscribe = await this.controls.card._hass.connection.subscribeMessage((event) => {
-      this.event(event).catch((error) => { this.controls.error(error); this.hangup(); });
+    const unsubscribe = await this.connection.subscribeMessage((event) => {
+      if (this.closed) return;
+      this.event(event).catch((error) => {
+        if (event.id !== this.session) return;
+        this.controls.error(error);
+        this.hangup();
+      });
     }, { type: "roomcall/station", station_id: this.id, room, name });
+    if (this.closed) unsubscribe();
+    else this.unsubscribe = unsubscribe;
   }
   command(action, extra = {}) {
     return this.controls.card._hass.callWS({ type: "roomcall/session", station_id: this.id,
       session_id: this.session, action, ...extra });
   }
   async media() {
-    this.stream = await navigator.mediaDevices.getUserMedia({ audio: {
+    if (this.acquiring || this.peer || this.closed || document.hidden) return false;
+    const session = this.session;
+    const attempt = this.acquiring = {};
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: {
       echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-    this.peer = new RTCPeerConnection({ iceServers: [] });
-    this.stream.getTracks().forEach((track) => this.peer.addTrack(track, this.stream));
+    if (this.acquiring !== attempt || this.session !== session || this.closed || document.hidden) {
+      stream.getTracks().forEach(track => track.stop());
+      return false;
+    }
+    this.acquiring = null;
+    this.stream = stream;
+    const peer = this.peer = new RTCPeerConnection({ iceServers: [] });
+    for (const track of stream.getTracks()) {
+      track.onended = () => { if (this.peer === peer) this.hangup(); };
+      peer.addTrack(track, stream);
+    }
     this.peer.onicecandidate = (event) => {
+      if (this.peer !== peer) return;
       if (event.candidate) this.command("signal", { signal: { candidate: event.candidate.toJSON() } }).catch((e) => this.controls.error(e));
     };
     this.peer.ontrack = (event) => {
+      if (this.peer !== peer) return;
       const audio = document.createElement("audio");
       audio.autoplay = true;
       audio.controls = true;
@@ -888,44 +1224,69 @@ class StationClient {
       audio.play().catch(() => { /* Native controls allow explicit playback if autoplay is blocked. */ });
     };
     this.peer.onconnectionstatechange = () => {
+      if (this.peer !== peer) return;
       if (this.peer?.connectionState === "connected") this.controls.result.textContent = this.controls.t("connected");
       if (["failed", "disconnected"].includes(this.peer?.connectionState)) this.hangup();
     };
+    return true;
   }
   async call(peer) {
+    if (this.session || this.acquiring || this.peer || this.closed || document.hidden) return;
+    const attempt = this.outgoing = {};
+    this.panel.replaceChildren(this.controls.button("cancel", () => this.hangup()));
     try {
-      await this.media();
+      if (!await this.media() || this.outgoing !== attempt) return;
       const result = await this.command("call", { peer });
-      this.session = result.id;
-    } catch (error) { await this.hangup(); throw error; }
+      if (this.outgoing === attempt) this.session = result.id;
+    } catch (error) {
+      if (this.outgoing === attempt) { await this.hangup(); throw error; }
+    }
   }
   async event(event) {
     if (event.type === "incoming") {
+      if (this.session || this.outgoing || document.hidden) {
+        await this.command("hangup", {session_id:event.id});
+        return;
+      }
       this.session = event.id;
       this.controls.result.textContent = this.controls.t("incoming", { name: event.from });
       this.panel.replaceChildren(this.controls.button("answer", async () => {
-        await this.media();
-        await this.command("answer");
-        this.panel.replaceChildren(this.controls.button("hangup", () => this.hangup()));
+        if (this.session !== event.id) return;
+        try {
+          if (!await this.media() || this.session !== event.id) return;
+          await this.command("answer");
+          if (this.session === event.id) {
+            this.panel.replaceChildren(this.controls.button("hangup", () => this.hangup()));
+          }
+        } catch (error) {
+          if (this.session === event.id) { await this.hangup(); throw error; }
+        }
       }), this.controls.button("cancel", () => this.hangup()));
     } else if (event.type === "calling") {
+      if (!this.outgoing || !this.peer || document.hidden) {
+        await this.command("hangup", {session_id:event.id});
+        return;
+      }
       this.session = event.id;
       this.controls.result.textContent = this.controls.t("calling");
       this.panel.replaceChildren(this.controls.button("hangup", () => this.hangup()));
-    } else if (event.type === "accepted") {
-      await this.peer.setLocalDescription(await this.peer.createOffer());
-      await this.command("signal", { signal: { description: this.peer.localDescription.toJSON() } });
+    } else if (event.type === "accepted" && event.id === this.session && this.peer) {
+      const peer = this.peer;
+      await peer.setLocalDescription(await peer.createOffer());
+      if (this.peer === peer) await this.command("signal", { signal: { description: peer.localDescription.toJSON() } });
     } else if (event.type === "signal" && event.id === this.session && this.peer) {
+      const peer = this.peer;
       const { description, candidate } = event.signal;
       if (description) {
-        await this.peer.setRemoteDescription(description);
-        for (const queued of this.pendingCandidates.splice(0)) await this.peer.addIceCandidate(queued);
+        await peer.setRemoteDescription(description);
+        if (this.peer !== peer) return;
+        for (const queued of this.pendingCandidates.splice(0)) await peer.addIceCandidate(queued);
         if (description.type === "offer") {
-          await this.peer.setLocalDescription(await this.peer.createAnswer());
-          await this.command("signal", { signal: { description: this.peer.localDescription.toJSON() } });
+          await peer.setLocalDescription(await peer.createAnswer());
+          if (this.peer === peer) await this.command("signal", { signal: { description: peer.localDescription.toJSON() } });
         }
       } else if (candidate) {
-        if (this.peer.remoteDescription) await this.peer.addIceCandidate(candidate);
+        if (peer.remoteDescription) await peer.addIceCandidate(candidate);
         else this.pendingCandidates.push(candidate);
       }
     } else if (event.type === "ended" && event.id === this.session) {
@@ -934,9 +1295,11 @@ class StationClient {
     }
   }
   cleanup() {
+    this.acquiring = this.outgoing = null;
     this.session = null;
-    this.peer?.close();
+    const peer = this.peer;
     this.peer = null;
+    peer?.close();
     this.stream?.getTracks().forEach((track) => track.stop());
     this.stream = null;
     this.pendingCandidates = [];
@@ -950,6 +1313,12 @@ class StationClient {
     catch (error) { this.controls.error(error); }
   }
   async close() {
+    this.closed = true;
+    if (this.connection) {
+      this.connection.removeEventListener?.("disconnected", this.stop);
+      document.removeEventListener("visibilitychange", this.hide);
+      window.removeEventListener("pagehide", this.stop);
+    }
     const closing = this.hangup();
     this.unsubscribe?.();
     this.panel.remove();
@@ -972,6 +1341,7 @@ class ShortcutBuilder {
     description.textContent = controls.t("shortcut_description");
     this.room = controls.select("shortcut_room");
     this.format = controls.select("shortcut_format");
+    this.methodNote = controls.note("");
     for (const key of ["native", "native_signed", "cherri", "shortcut", "signed"]) this.format.append(new Option(controls.t(`shortcut_format_${key}`), key));
     this.multiple = document.createElement("input");
     this.multiple.type = "checkbox";
@@ -1011,8 +1381,12 @@ class ShortcutBuilder {
       this.status.textContent = "";
       this.update();
     });
-    this.root.append(description, label("shortcut_room", this.room), label("shortcut_format", this.format),
-      this.multipleLabel, this.messageLabel, this.instructions, this.remote, this.download, this.status, hint);
+    const fields = document.createElement("section");
+    fields.className = "shortcut-fields";
+    fields.append(label("shortcut_room", this.room), this.multipleLabel, this.messageLabel,
+      label("shortcut_format", this.format), this.methodNote);
+    this.download.classList.add("primary-action");
+    this.root.append(description, fields, this.remote, hint, this.download, this.status, this.instructions);
     controls.dialog.addEventListener("close", () => { this.key.value = ""; this.consent.checked = false; });
   }
   rooms(rooms) {
@@ -1037,7 +1411,9 @@ class ShortcutBuilder {
     this.download.disabled = !this.room.value || this.busy;
     this.download.hidden = false;
     this.instructions.hidden = !native;
-    this.signingHint.hidden = false;
+    this.signingHint.hidden = this.format.value === "native";
+    this.methodNote.textContent = this.controls.t("shortcut_mac");
+    this.methodNote.hidden = this.format.value !== "native";
     this.remote.hidden = !["signed", "native_signed"].includes(this.format.value);
     this.multipleLabel.hidden = !native || this.room.value !== "ask";
     this.messageLabel.hidden = !native;
@@ -1049,7 +1425,7 @@ class ShortcutBuilder {
         "shortcut_native_import", "shortcut_native_note"] :
       ["shortcut_choose_room"]).map(key => {
         const paragraph = document.createElement("p");
-        paragraph.textContent = this.controls.t(key, values);
+        paragraph.textContent = this.controls.t(key, values).replace(/^\d+[.)]\s*/, "");
         return paragraph;
       }));
   }
