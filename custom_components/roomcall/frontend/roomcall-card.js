@@ -1,5 +1,5 @@
 /* RoomCall push-to-talk card for Home Assistant dashboards. */
-const CARD_VERSION = "0.24.0";
+const CARD_VERSION = "0.28.6";
 // Peak level (0–1) below which a recording is treated as silence.
 const SILENCE_PEAK = 0.04;
 const LAYOUTS = ["simple", "default", "compact", "kiosk"];
@@ -32,8 +32,21 @@ const LIVE_RATE = 16000;
 // Turns the microphone into 16 kHz 16-bit PCM frames of 40 ms for live calls.
 const PCM_WORKLET = `
 class RoomCallPcm extends AudioWorkletProcessor {
-  constructor() { super(); this.step = sampleRate / ${16000}; this.t = 0; this.out = new Int16Array(640); this.n = 0; }
+  constructor() {
+    super();
+    this.step = sampleRate / ${16000};
+    this.t = 0;
+    this.out = new Int16Array(640);
+    this.n = 0;
+    this.port.onmessage = ({data}) => {
+      if (data !== "finish" || this.closed) return;
+      this.closed = true;
+      if (this.n) this.port.postMessage(this.out.slice(0, this.n).buffer);
+      this.port.postMessage(null); // follows the tail on the same ordered port
+    };
+  }
   process(inputs) {
+    if (this.closed) return false;
     const input = inputs[0] && inputs[0][0];
     if (!input) return true;
     let t = this.t;
@@ -177,6 +190,11 @@ class RoomCallCard extends HTMLElement {
   }
 
   setConfig(config) {
+    if (this._config) {
+      this._discardCapture();
+      this._clearHistory();
+    }
+    this._loading = null;
     this._communication?.close();
     this.removeAttribute("quick");
     this._communication = null;
@@ -224,7 +242,15 @@ class RoomCallCard extends HTMLElement {
   }
 
   set hass(hass) {
-    const first = !this._hass;
+    const changed = this._hass && (this._hass.user?.id !== hass.user?.id ||
+      this._hass.language !== hass.language || this._hass.connection !== hass.connection);
+    if (changed) {
+      this._discardCapture();
+      this._clearHistory();
+      this._communication?.close();
+      this._communication = this._loading = null;
+    }
+    const first = !this._hass || changed;
     this._hass = hass;
     this._applyTheme();
     if (first) this._load();
@@ -248,9 +274,30 @@ class RoomCallCard extends HTMLElement {
     return { columns: this._config.layout === "kiosk" ? "full" : 12, rows: "auto" };
   }
 
-  async _load() {
+  _load() {
+    if (this._loading) return this._loading.promise;
+    const ticket = this._loading = {};
+    ticket.promise = this._prepare(ticket).finally(() => {
+      if (this._loading === ticket) this._loading = null;
+    });
+    return ticket.promise;
+  }
+
+  async _prepare(ticket) {
+    const current = () => ticket === this._loading;
+    const hass = this._hass;
+    const invite = new URLSearchParams(location.search).get("roomcall_invite");
+    const fast = this._config.fast_invites !== false && /^[A-Za-z0-9_-]{24}$/.test(invite || "");
+    const resources = () => Promise.all([
+      hass.callApi("GET", `roomcall/locale?language=${encodeURIComponent(hass.language || "en")}`),
+      import(`./roomcall-controls.js?v=${CARD_VERSION}`),
+      fast ? import(`./roomcall-views.js?v=${CARD_VERSION}`) : null,
+    ]);
+    // Catch early failures while the authenticated rooms request is in flight.
+    const ready = fast ? resources().catch(error => ({error})) : null;
     try {
-      const res = await this._hass.callApi("GET", "roomcall/rooms");
+      const res = await hass.callApi("GET", "roomcall/rooms");
+      if (!current()) return;
       const only = this._config.rooms;
       this._rooms = only ? res.rooms.filter((r) => only.includes(r.area_id) || only.includes(r.name)) : res.rooms;
       // A floor would also reach any room this card hides, so it needs all of its rooms visible.
@@ -265,24 +312,30 @@ class RoomCallCard extends HTMLElement {
       this._people = people === false ? [] : Array.isArray(people)
         ? res.people.filter((p) => people.includes(p.entity_id)) : res.people;
     } catch (err) {
+      if (!current()) return;
+      this._configured = false;
       this._rooms = [];
       this._people = [];
       this._setStatus(`RoomCall unavailable: ${err.message || err}`, "err");
     }
     this._renderRooms();
     this._renderToggles();
-    this._loadHistory();
+    if (!fast) this._loadHistory();
     try {
-      const strings = await this._hass.callApi("GET", `roomcall/locale?language=${encodeURIComponent(this._hass.language || "en")}`);
+      const result = await (ready || resources());
+      if (!current()) return;
+      if (result.error) throw result.error;
+      const [strings, {RoomCallControls}, views] = result;
       this._strings = strings;
       this._relabelTap();
       this.shadowRoot.querySelector(".recipients-title").textContent = strings.recipients;
       this._renderMore();
       this._renderRooms();
-      this._loadTasks();
+      if (!fast) this._loadTasks();
       if (!this._configured) this._setStatus(strings.not_ready, "muted");
-      const { RoomCallControls } = await import(`./roomcall-controls.js?v=${CARD_VERSION}`);
-      if (this.isConnected && !this._communication) this._communication = new RoomCallControls(this, strings);
+      if (this.isConnected && !this._communication) {
+        this._communication = new RoomCallControls(this, strings, views);
+      }
     } catch (error) { console.warn("RoomCall communication controls", error); }
   }
 
@@ -290,22 +343,22 @@ class RoomCallCard extends HTMLElement {
     clearTimeout(this._doorbellRetry);
     this._doorbellRetry = null;
     window.removeEventListener("blur", this._windowBlur);
+    window.removeEventListener("pagehide", this._windowBlur);
+    document.removeEventListener("visibilitychange", this._hidden);
+    this._discardCapture();
+    this._clearHistory();
     clearTimeout(this._tapTimer);
+    this._loading = null;
     this._communication?.close();
     this.removeAttribute("quick");
     this._communication = null;
-    this._stream?.getTracks().forEach((track) => track.stop());
-    this._ctx?.close();
-    if (this._live) {
-      this._live.done = true;
-      if (this._live.handlerId !== null) this._endLiveAudio(this._live);
-      this._live.unsub?.();
-      this._live = null;
-    }
   }
 
   connectedCallback() {
-    this._windowBlur ||= () => this._stop({ preventDefault() {} });
+    this._hidden ||= () => { if (document.hidden) this._discardCapture(); };
+    this._windowBlur ||= () => this._discardCapture();
+    window.addEventListener("pagehide", this._windowBlur);
+    document.addEventListener("visibilitychange", this._hidden);
     window.addEventListener("blur", this._windowBlur);
     if (this._hass && !this._communication) this._load();
   }
@@ -314,12 +367,31 @@ class RoomCallCard extends HTMLElement {
     return Object.entries(values).reduce((copy, [name, value]) => copy.replaceAll(`{${name}}`, value), this._strings?.[key] || key);
   }
 
+  _clearHistory() {
+    this._historyRequest = null;
+    this._history = [];
+    this.shadowRoot?.querySelector(".history")?.replaceChildren();
+    this._stopReplay();
+  }
+
+  _stopReplay() {
+    this._replayRequest = null;
+    if (this._player) {
+      this._player.pause();
+      URL.revokeObjectURL(this._player.src);
+      this._player = null;
+    }
+  }
+
   async _loadHistory() {
     if (!this._config.history || !["default", "simple"].includes(this._config.layout)) return;
+    const request = this._historyRequest = {};
     try {
       const res = await this._hass.callApi("GET", "roomcall/history");
+      if (request !== this._historyRequest) return;
       this._history = res.calls.slice(0, this._config.history);
     } catch {
+      if (request !== this._historyRequest) return;
       this._history = [];
     }
     this._renderHistory();
@@ -900,14 +972,19 @@ class RoomCallCard extends HTMLElement {
   }
 
   async _replay(id) {
+    this._stopReplay();
+    const request = this._replayRequest = {};
     try {
       const res = await this._hass.fetchWithAuth(`/api/roomcall/history/${id}.mp3`);
       if (!res.ok) throw new Error(res.status);
-      const url = URL.createObjectURL(await res.blob());
-      const audio = new Audio(url);
-      audio.addEventListener("ended", () => URL.revokeObjectURL(url));
+      const clip = await res.blob();
+      if (request !== this._replayRequest) return;
+      const audio = this._player = new Audio(URL.createObjectURL(clip));
+      audio.addEventListener("ended", () => { if (this._player === audio) this._stopReplay(); });
       await audio.play();
     } catch (err) {
+      if (request !== this._replayRequest) return;
+      this._stopReplay();
       this._setStatus(`Could not play that call (${err.message || err})`, "err");
     }
   }
@@ -939,6 +1016,7 @@ class RoomCallCard extends HTMLElement {
   }
 
   _toggle(e) {
+    if (this._live?.ended) this._finishLive(this._live);
     if (this._live?.done) return;
     if (this._recorder || this._live || this._starting) this._stop(e);
     else this._start(e);
@@ -959,15 +1037,21 @@ class RoomCallCard extends HTMLElement {
 
   async _start(e, room = null) {
     e.preventDefault();
-    if (this._recorder || this._live || this._starting) return;
+    if (this._live?.ended) this._finishLive(this._live);
+    if (this._recorder || this._live || this._starting || document.hidden) return;
     this._pressed = true;
-    this._starting = true;
+    const start = this._starting = {};
+    this._onOffline = () => this._discardCapture();
+    this._captureConnection = this._hass.connection;
+    this._captureConnection.addEventListener?.("disconnected", this._onOffline);
+    let stream;
     try {
-      this._stream = await navigator.mediaDevices.getUserMedia({
+      stream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
       });
     } catch (err) {
-      this._starting = false;
+      if (this._starting !== start) return;
+      this._discardCapture();
       this._setStatus(
         window.isSecureContext
           ? "Microphone blocked — allow mic access for Home Assistant."
@@ -976,11 +1060,27 @@ class RoomCallCard extends HTMLElement {
       );
       return;
     }
-    this._starting = false;
-    if (!this._pressed || !this.isConnected) {
-      this._stream.getTracks().forEach((track) => track.stop());
+    if (this._starting !== start || !this._pressed || !this.isConnected || document.hidden) {
+      stream.getTracks().forEach((track) => track.stop());
+      if (this._starting === start) this._discardCapture();
       return;
     }
+    this._starting = false;
+    this._stream = stream;
+    for (const track of stream.getTracks()) {
+      track.onended = () => {
+        if (this._stream === stream) this._discardCapture();
+      };
+    }
+    try {
+      this._beginCapture(room);
+    } catch {
+      this._discardCapture();
+      this._setStatus(this._t("app_error"), "err");
+    }
+  }
+
+  _beginCapture(room) {
     const talk = this.shadowRoot.querySelector(".talk");
     this._ctx = new AudioContext();
     const analyser = this._ctx.createAnalyser();
@@ -1004,7 +1104,13 @@ class RoomCallCard extends HTMLElement {
     this._chunks = [];
     this._recorder = new MediaRecorder(this._stream);
     this._recorder.ondataavailable = (ev) => ev.data.size && this._chunks.push(ev.data);
-    this._recorder.onstop = () => this._send(room);
+    const recording = this._recorder;
+    recording.onerror = () => {
+      if (recording !== this._recorder) return;
+      this._discardCapture();
+      this._setStatus(this._t("app_error"), "err");
+    };
+    recording.onstop = () => { if (recording === this._recorder) this._send(room); };
     this._recorder.start();
     this._startedAt = performance.now();
     talk.classList.add("live");
@@ -1018,6 +1124,10 @@ class RoomCallCard extends HTMLElement {
 
   _stop(e) {
     e.preventDefault();
+    if (e.type === "pointercancel" || this._starting) {
+      this._discardCapture();
+      return;
+    }
     this._pressed = false;
     if (this._live) {
       this._stopLive();
@@ -1025,9 +1135,35 @@ class RoomCallCard extends HTMLElement {
     }
     if (!this._recorder || this._recorder.state !== "recording") return;
     this._recorder.stop();
+    this._stopTracks();
+  }
+
+  _stopTracks() {
+    this._pressed = this._starting = false;
     cancelAnimationFrame(this._raf);
-    this._stream.getTracks().forEach((t) => t.stop());
-    this._talkClosed(this.shadowRoot.querySelector(".talk"));
+    this._stream?.getTracks().forEach(track => track.stop());
+    this._stream = null;
+    const talk = this.shadowRoot?.querySelector(".talk");
+    if (talk) this._talkClosed(talk);
+  }
+
+  _closeCapture() {
+    this._captureConnection?.removeEventListener?.("disconnected", this._onOffline);
+    this._captureConnection = null;
+    this._stopTracks();
+    this._ctx?.close();
+    this._ctx = null;
+  }
+
+  _discardCapture() {
+    if (this._live) { this._finishLive(this._live); return; }
+    if (this._recorder) {
+      this._recorder.ondataavailable = this._recorder.onstop = this._recorder.onerror = null;
+      if (this._recorder.state === "recording") this._recorder.stop();
+      this._recorder = null;
+      this._chunks = [];
+    }
+    this._closeCapture();
   }
 
   _talkingTo() {
@@ -1037,9 +1173,21 @@ class RoomCallCard extends HTMLElement {
   }
 
   // Live call: speakers start while you are still talking.
+  async _loadCallPCM(ctx) {
+    RoomCallCard._workletUrl ??= URL.createObjectURL(
+      new Blob([PCM_WORKLET], { type: "text/javascript" }),
+    );
+    await ctx.audioWorklet.addModule(RoomCallCard._workletUrl);
+  }
+
   async _startLive(talk, room) {
-    const live = { handlerId: null, queue: [], done: false, unsub: null };
-    this._live = live;
+    const connection = this._hass.connection;
+    const socket = connection.socket;
+    const live = this._live = { handlerId: null, queue: [], done: false, socket };
+    live.limit = setTimeout(() => {
+      if (this._live === live && !live.done) this._stopLive();
+    }, TAP_LIMIT_MS);
+    live.readyTimer = setTimeout(() => this._failLive(live), 10000);
     talk.classList.add("live");
     this.shadowRoot.querySelector(".label").textContent = this._config.tap_to_talk ? this._tapText("tap_to_finish") : "Release to finish";
     this._talkOpened(talk);
@@ -1048,34 +1196,38 @@ class RoomCallCard extends HTMLElement {
       const frame = new Uint8Array(1 + pcm.byteLength);
       frame[0] = live.handlerId;
       frame.set(new Uint8Array(pcm), 1);
-      this._hass.connection.socket.send(frame);
+      try { socket.send(frame); }
+      catch { this._failLive(live); }
     };
     try {
-      if (!RoomCallCard._workletUrl) {
-        RoomCallCard._workletUrl = URL.createObjectURL(
-          new Blob([PCM_WORKLET], { type: "text/javascript" }),
-        );
-      }
-      await this._ctx.audioWorklet.addModule(RoomCallCard._workletUrl);
-      if (live.done) return;
-      const node = new AudioWorkletNode(this._ctx, "roomcall-pcm16");
+      await this._loadCallPCM(this._ctx);
+      if (this._live !== live) return;
+      const node = live.node = new AudioWorkletNode(this._ctx, "roomcall-pcm16");
       const mute = this._ctx.createGain();
       mute.gain.value = 0;
       this._ctx.createMediaStreamSource(this._stream).connect(node);
       node.connect(mute).connect(this._ctx.destination); // keeps the worklet running
+      node.onprocessorerror = () => this._failLive(live);
       node.port.onmessage = (ev) => {
-        if (live.done) return;
-        if (live.handlerId === null) live.queue.push(ev.data);
+        if (this._live !== live || live.flushed) return;
+        if (ev.data === null) {
+          live.flushed = true;
+          clearTimeout(live.flushTimer);
+          this._ctx?.close();
+          this._ctx = null;
+          this._endLiveAudio(live);
+        } else if (live.handlerId === null) live.queue.push(ev.data);
         else send(ev.data);
       };
       const msg = { type: "roomcall/live", target: room ? room.area_id : this._target };
       if (!room && this._person) msg.person = this._person;
       if (!room && this._urgent) msg.priority = "urgent";
       if (this._config.room) msg.from = this._config.room;
-      live.unsub = await this._hass.connection.subscribeMessage((ev) => this._onLive(live, ev, send), msg);
-      if (!this.isConnected) { live.unsub(); return; }
-      if (live.done && live.handlerId !== null) this._endLiveAudio(live);
+      const unsub = await connection.subscribeMessage((ev) => this._onLive(live, ev, send), msg);
+      if (this._live !== live) { unsub(); return; }
+      live.unsub = unsub;
     } catch (err) {
+      if (this._live !== live) return;
       const unknown = err && (err.code === "unknown_command" || String(err.message).includes("Unknown command"));
       if (unknown) this._liveUnsupported = true;
       this._finishLive(live);
@@ -1091,9 +1243,15 @@ class RoomCallCard extends HTMLElement {
   }
 
   _onLive(live, ev, send) {
+    if (this._live !== live) return;
     if (ev.type === "ready") {
+      if (live.handlerId !== null) return;
+      clearTimeout(live.readyTimer);
       live.handlerId = ev.handler_id;
-      for (const pcm of live.queue.splice(0)) send(pcm);
+      for (const pcm of live.queue.splice(0)) {
+        if (this._live !== live) return;
+        send(pcm);
+      }
       if (live.done) this._endLiveAudio(live);
     } else if (ev.type === "delivered") {
       const names = (ev.results || []).filter((r) => r.ok).map((r) => r.speaker);
@@ -1103,8 +1261,7 @@ class RoomCallCard extends HTMLElement {
       live.delivered = names;
       live.failed = failed;
     } else if (ev.type === "done") {
-      live.unsub && live.unsub();
-      const where = (live.delivered || []).join(", ");
+      this._finishLive(live);
       const failed = live.failed || [];
       this._setStatus(failed.length ? this._t("failed", { speakers: failed.join(", ") })
         : this._t("accepted", { count: live.delivered?.length || 0 }), failed.length ? "err" : "ok");
@@ -1116,22 +1273,38 @@ class RoomCallCard extends HTMLElement {
       this._renderToggles();
       this._loadHistory();
     } else if (ev.type === "error") {
-      live.unsub && live.unsub();
+      this._finishLive(live);
       this._setStatus(ev.message || "The call failed", "err");
     }
   }
 
+  _failLive(live) {
+    if (this._live !== live) return;
+    this._finishLive(live);
+    this._setStatus(this._t("app_error"), "err");
+  }
+
   _endLiveAudio(live) {
-    if (live.ended) return;
+    if (this._live !== live || live.ended || !live.flushed || live.handlerId === null) return;
     live.ended = true;
-    this._hass.connection.socket.send(new Uint8Array([live.handlerId])); // empty frame = end
+    this.shadowRoot.querySelector(".label").textContent = this._idleLabel();
+    live.deliveryTimer = setTimeout(() => this._failLive(live), 310000);
+    try { live.socket.send(new Uint8Array([live.handlerId])); }
+    catch { this._failLive(live); }
   }
 
   _stopLive() {
     const live = this._live;
+    if (live.done) return;
     live.done = true;
-    if (live.handlerId !== null) this._endLiveAudio(live);
-    this._finishLive(live);
+    if (!live.node) { this._finishLive(live); return; }
+    this._stopTracks();
+    this.shadowRoot.querySelector(".label").textContent = this._t("radio_wait");
+    // The microphone is off. Keep the worklet running just long enough to
+    // drain the final partial frame, even when HA has not replied yet.
+    live.flushTimer = setTimeout(() => this._failLive(live), 500);
+    try { live.node.port.postMessage("finish"); }
+    catch { this._failLive(live); return; }
     if (this._peak < SILENCE_PEAK) {
       this._setStatus("No sound from your microphone — check which mic the browser is using.", "err");
     } else {
@@ -1140,16 +1313,24 @@ class RoomCallCard extends HTMLElement {
   }
 
   _finishLive(live) {
-    live.done = true;
+    if (this._live !== live) return;
     this._live = null;
-    cancelAnimationFrame(this._raf);
-    this._stream && this._stream.getTracks().forEach((t) => t.stop());
-    this._ctx && this._ctx.close();
-    this._talkClosed(this.shadowRoot.querySelector(".talk"));
+    live.done = true;
+    clearTimeout(live.limit);
+    clearTimeout(live.deliveryTimer);
+    clearTimeout(live.readyTimer);
+    clearTimeout(live.flushTimer);
+    live.queue.length = 0;
+    if (live.node) {
+      live.node.port.onmessage = null;
+      live.node.port.close();
+    }
+    this._closeCapture();
+    live.unsub?.();
   }
 
   async _send(room) {
-    this._ctx && this._ctx.close();
+    this._closeCapture();
     const type = this._recorder.mimeType || "audio/webm";
     const blob = new Blob(this._chunks, { type });
     this._recorder = null;

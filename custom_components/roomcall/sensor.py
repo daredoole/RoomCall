@@ -1,4 +1,4 @@
-"""The most recent RoomCall broadcast with recent history, and each announcement's task."""
+"""The most recent RoomCall broadcast without message content, and each announcement's task."""
 
 from __future__ import annotations
 
@@ -15,8 +15,6 @@ from .announcements import Announcer
 from .button import announcement_device
 from .const import DOMAIN, SIGNAL_ANNOUNCEMENT, SIGNAL_CALL_FINISHED
 from .core import CallRecord
-
-HISTORY_ATTRIBUTE_SIZE = 10
 
 
 async def async_setup_entry(
@@ -36,8 +34,6 @@ class LastCallSensor(SensorEntity):
     _attr_translation_key = "last_call"
     _attr_device_class = SensorDeviceClass.TIMESTAMP
     _attr_icon = "mdi:account-voice"
-    # The history list changes every call; keep it out of the recorder.
-    _unrecorded_attributes = frozenset({"history"})
 
     def __init__(self, entry: ConfigEntry) -> None:
         self._attr_unique_id = f"{entry.entry_id}_last_call"
@@ -76,19 +72,13 @@ class LastCallSensor(SensorEntity):
     def extra_state_attributes(self) -> dict[str, Any] | None:
         if self._record is None:
             return None
-        summary = self._record.summary()
-        history = self.hass.data[DOMAIN].history.records()[:HISTORY_ATTRIBUTE_SIZE]
         return {
-            "target": summary["target"],
-            "from": summary["from"],
-            "kind": summary["kind"],
-            "priority": summary["priority"],
-            "ok": summary["ok"],
-            "delivered": summary["delivered"],
-            "failed": summary["failed"],
-            "skipped": summary["skipped"],
-            "text": summary["text"],
-            "history": [r.summary() for r in history],
+            "kind": self._record.kind,
+            "priority": self._record.priority,
+            "ok": self._record.ok,
+            "accepted_count": sum(result.ok for result in self._record.results),
+            "failed_count": sum(not result.ok for result in self._record.results),
+            "skipped_count": len(self._record.skipped),
         }
 
 

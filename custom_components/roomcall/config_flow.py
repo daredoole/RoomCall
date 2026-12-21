@@ -174,7 +174,15 @@ def _options_section(name: str, saved: dict[str, Any], schema: vol.Schema) -> di
     return {vol.Required(name, default=defaults): section(schema, {"collapsed": True})}
 
 
-def _options_schema(hass: HomeAssistant, current: dict[str, Any]) -> vol.Schema:
+def _options_schema(
+    hass: HomeAssistant, current: dict[str, Any], listeners: list[dict[str, str]] | None = None
+) -> vol.Schema:
+    # Only the native admin options form needs the HA account directory.
+    if listeners is None:
+        listeners = [
+            {"value": key, "label": key}
+            for key in (current.get("communication") or {}).get("history_listeners", [])
+        ]
     chime = current.get(SECTION_CHIME) or {}
     delivery = current.get(SECTION_DELIVERY) or {}
     quiet = current.get(SECTION_QUIET) or {}
@@ -364,6 +372,12 @@ def _options_schema(hass: HomeAssistant, current: dict[str, Any]) -> vol.Schema:
                         vol.Optional(
                             "doorbell_rooms", default=communication.get("doorbell_rooms", [])
                         ): selector.AreaSelector(selector.AreaSelectorConfig(multiple=True)),
+                        vol.Optional("history_listeners", default=[]): selector.SelectSelector(
+                            selector.SelectSelectorConfig(options=listeners, multiple=True)
+                        ),
+                        vol.Required(
+                            "replay", default=communication.get("replay", True)
+                        ): selector.BooleanSelector(),
                         vol.Required(
                             "voicemail", default=communication.get("voicemail", False)
                         ): selector.BooleanSelector(),
@@ -471,6 +485,8 @@ def validate_communication(values: dict[str, Any]) -> None:
                 vol.Coerce(float), vol.Range(min=0, max=1)
             ),
             vol.Optional("max_volume"): vol.All(vol.Coerce(float), vol.Range(min=0, max=1)),
+            vol.Optional("history_listeners"): [str],
+            vol.Optional("replay"): bool,
             vol.Optional("voicemail"): bool,
             vol.Optional("talk_back"): bool,
             vol.Optional("doorbell_entity"): vol.Match(
@@ -550,8 +566,15 @@ class RoomCallOptionsFlow(OptionsFlow):
                 else:
                     return self.async_create_entry(data=user_input)
         current = {**self.config_entry.data, **self.config_entry.options, **(user_input or {})}
+        listeners = [
+            {"value": user.id, "label": user.name}
+            for user in await self.hass.auth.async_get_users()
+            if user.name and user.is_active and not user.system_generated
+        ]
         return self.async_show_form(
-            step_id="init", data_schema=_options_schema(self.hass, current), errors=errors
+            step_id="init",
+            data_schema=_options_schema(self.hass, current, listeners),
+            errors=errors,
         )
 
 

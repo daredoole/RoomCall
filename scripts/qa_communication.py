@@ -10,7 +10,7 @@ from uuid import UUID
 
 from ha_screenshots import ORIGIN, OUT, open_card
 from playwright.sync_api import expect, sync_playwright
-from qa_app_calls import check_views_and_calls
+from qa_app_calls import check_views_and_calls, check_walkie
 from qa_layout import (
     check_appearances,
     check_floors,
@@ -19,6 +19,8 @@ from qa_layout import (
     check_simple,
     check_tap_to_talk,
 )
+from qa_settings import check_settings
+from qa_turns import check_invite_load, check_turns
 
 
 def check_plain_http(browser, errors) -> None:
@@ -45,6 +47,7 @@ def check_plain_http(browser, errors) -> None:
         keys = [UUID(item["request"]["idempotency_key"]) for item in requests]
         assert keys[0] != keys[1] and all(key.version == 4 for key in keys)
         card.get_by_role("button", name="Settings", exact=True).click()
+        card.get_by_role("tab", name="Setup and sound tests", exact=True).click()
         expect(card.locator(".setup-wizard")).to_be_visible()
         card.locator(".quick-tests").get_by_role(
             "button", name="Play test sound", exact=True
@@ -61,6 +64,7 @@ def check_guided_setup(browser, errors) -> None:
         open_card(page, "mobile" if width < 600 else "desktop", "dark")
         card = page.locator("roomcall-card")
         card.get_by_role("button", name="Settings", exact=True).click()
+        card.get_by_role("tab", name="Setup and sound tests", exact=True).click()
         wizard = card.locator(".setup-wizard")
         expect(wizard.locator(".wizard-status")).to_contain_text("Found")
         speakers = wizard.locator('fieldset input[type="checkbox"]')
@@ -90,6 +94,7 @@ def check_guided_setup(browser, errors) -> None:
         page.reload()
         card = page.locator("roomcall-card")
         card.get_by_role("button", name="Settings", exact=True).click()
+        card.get_by_role("tab", name="Setup and sound tests", exact=True).click()
         wizard = card.locator(".setup-wizard")
         expect(wizard.locator(".setup-review")).to_contain_text("Applied")
         # The applied plan hides the form, so find its fields by label rather than by role.
@@ -134,6 +139,7 @@ def check_device_discovery(browser, errors) -> None:
         open_card(page, "mobile", "dark", "&discovery=tv")
         card = page.locator("roomcall-card")
         card.get_by_role("button", name="Settings", exact=True).click()
+        card.get_by_role("tab", name="Setup and sound tests", exact=True).click()
         wizard = card.locator(".setup-wizard")
         audio = wizard.get_by_role("checkbox", name="Living Room TV · Google Cast", exact=False)
         remote = wizard.get_by_role(
@@ -169,6 +175,7 @@ def check_room_listening(browser, errors) -> None:
         open_card(page, "mobile", "dark")
         card = page.locator("roomcall-card")
         card.get_by_role("button", name="Settings", exact=True).click()
+        card.get_by_role("tab", name="Setup and sound tests", exact=True).click()
         wizard = card.locator(".setup-wizard")
         expect(wizard.locator(".wizard-status")).to_contain_text("Found")
         speakers = wizard.locator('fieldset input[type="checkbox"]')
@@ -196,6 +203,7 @@ def check_room_listening(browser, errors) -> None:
         assert len(tests) == 2 and tests[0]["request"]["speaker"] != tests[1]["request"]["speaker"]
         page.reload()
         card.get_by_role("button", name="Settings", exact=True).click()
+        card.get_by_role("tab", name="Setup and sound tests", exact=True).click()
         wizard = card.locator(".setup-wizard")
         expect(wizard).to_contain_text("Heard (you confirmed)")
         expect(wizard).to_contain_text("Not heard; unverified")
@@ -210,6 +218,7 @@ def check_room_listening(browser, errors) -> None:
         }""")
         page.reload()
         card.get_by_role("button", name="Settings", exact=True).click()
+        card.get_by_role("tab", name="Setup and sound tests", exact=True).click()
         wizard = card.locator(".setup-wizard")
         expect(wizard.get_by_role("button", name="Play test sound", exact=True)).to_be_visible()
         wizard.get_by_role("button", name="Skip", exact=True).click()
@@ -243,7 +252,7 @@ def check_shortcuts(browser, errors) -> None:
         assert exported["format"] == "native" and exported["message_mode"] == "input"
         if width == 390:
             card.locator(".settings-body").evaluate("e => { e.scrollTop = 0; }")
-            card.locator("dialog").screenshot(path=OUT / "ha-siri-shortcuts.png")
+            card.locator("dialog.rc-settings").screenshot(path=OUT / "ha-siri-shortcuts.png")
         panel.get_by_role("combobox", name="Setup method", exact=True).select_option("cherri")
         expect(panel.get_by_role("button", name="Generate shortcut", exact=True)).to_be_disabled()
         panel.get_by_role("combobox", name="Destination room", exact=True).select_option("basement")
@@ -519,8 +528,12 @@ def main() -> None:
             ]
         )
         errors = []
+        check_walkie(browser, errors)
         check_views_and_calls(browser, errors)
+        check_invite_load(browser)
+        check_turns(browser)
         check_layout(browser)
+        check_settings(browser, errors)
         check_simple(browser)
         check_floors(browser)
         check_tap_to_talk(browser)
@@ -582,6 +595,7 @@ def main() -> None:
             if width == 390:
                 page.screenshot(path=OUT / "ha-card-ask.png")
             card.get_by_role("button", name="Settings", exact=True).click()
+            card.get_by_role("tab", name="Setup and sound tests", exact=True).click()
             card.get_by_role("button", name="Play test sound", exact=True).first.click()
             card.get_by_role("button", name="I heard it", exact=True).click()
             expect(card.get_by_role("button", name="I heard it", exact=True)).to_have_count(0)

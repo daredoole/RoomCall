@@ -46,7 +46,17 @@ async def notify_call(
     gets a Reply button that opens the card aimed back at the caller's room.
     """
     users = _service_users(hass)
-    origin = room_names.get(record.from_room or "", record.from_room) or "someone"
+    room = room_names.get(record.from_room or "", record.from_room)
+    origin = room or "someone"
+    if caller_user_id:
+        user = await hass.auth.async_get_user(caller_user_id)
+        if (
+            user
+            and user.is_active
+            and not user.system_generated
+            and (name := (user.name or "").strip())
+        ):
+            origin = f"{name} ({room})" if room else name
     target = ", ".join(room_names.get(t.strip(), t.strip()) for t in record.target.split(","))
     title = "Urgent call" if record.priority == "urgent" else "RoomCall"
     body = f"{origin} → {target}"

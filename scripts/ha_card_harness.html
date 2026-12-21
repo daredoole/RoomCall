@@ -111,6 +111,18 @@
   const tests = new Map();
   const stations = new Map();
   const sessions = new Map();
+  const phones = new Map();
+  const publish=()=>{
+    const apps=[...stations.values()].filter(s=>!s.room);
+    for(const s of apps) {
+      const contacts=apps.filter(o=>o!==s).map(({id,name,tuned,accepts_text})=>({id,name,accepts_text,waiting:tuned===s.id}));
+      for (const [name,pref] of phones) {
+        if(!apps.some(o=>o.name===name) && pref.allowed.some(x=>x.name===s.name))
+          contacts.push({id:"phone-"+name,name,phone:true});
+      }
+      s.cb({type:"contacts",contacts,invitable:contacts.filter(item=>!item.phone)});
+    }
+  };
   const setupPlans = new Map(JSON.parse(sessionStorage.getItem("roomcall-plans")||"[]"));
   let setupSettings=JSON.parse(sessionStorage.getItem("roomcall-settings")||"null")||{
     speakers:ROOMS.map(r=>`media_player.${r.area_id}`),tts_engine:"tts.piper",volume:0.4};
@@ -212,32 +224,83 @@
     async callService() {},
     async callWS(msg) {
       const station=stations.get(msg.station_id);
+      if (msg.type==="roomcall/phone") {
+        const owner=this.user.name;
+        if(msg.action==="save") {
+          if(msg.revision!==(phones.get(owner)?.revision||""))throw {code:"configuration_conflict"};
+          phones.set(owner,{device:msg.device,revision:msg.device?responseId():"",allowed:msg.device?msg.allowed.map(id=>({
+            id,name:stations.get(id)?.name||phones.get(owner)?.allowed.find(p=>p.id===id)?.name
+          })):[]});
+          publish();
+        }
+        if(msg.action==="ring") {
+          const id=responseId(),ref="0123456789abcdefghijklmn";
+          const join="abcdefghijklmnopqrstuvwy";
+          sessions.set(id,{caller:station,ref,join});
+          window.joinLink="?roomcall_invite="+join;
+          station.cb({type:"calling",id});
+          window.inviteLink="?roomcall_invite="+ref;
+          return {};
+        }
+        if(msg.action==="claim") {
+          const pending=[...sessions.entries()].find(([,s])=>s.ref===msg.ref||s.join===msg.ref);
+          if (!pending || owner!=="Bob") throw Error("Expired");
+          const [id,s]=pending;
+          delete s.ref;
+          s.joined=s.join===msg.ref;
+          delete s.join;
+          s.callee=station;
+          s.duplex=!s.joined && station.duplex && s.caller.duplex;
+          station.cb({type:"incoming",id,from:s.caller.name,joined:s.joined,duplex:s.duplex});
+          return {};
+        }
+        return {devices:[{id:"my-phone",name:owner+"’s phone"},{id:"other-phone",name:"Work phone"}],
+          device:"",revision:"",allowed:[],...phones.get(owner)};
+      }
       if (msg.action==="speak" || msg.action==="release") {
         const s=sessions.get(msg.session_id);
         if(msg.action==="speak") {
-          if(s.speaker) throw Error("busy");
+          if(s.speaker) throw Object.assign(Error("busy"),{code:"station_busy"});
+          s.turn=(s.turn||0)+1;
+          s.numbered=s.caller.numbered && s.callee.numbered;
           s.speaker=station;
-          (station===s.caller?s.callee:s.caller).cb({type:"speaking",id:msg.session_id});
+          (station===s.caller?s.callee:s.caller).cb({type:"speaking",id:msg.session_id,turn:s.numbered?s.turn:undefined});
+          return {id:msg.session_id,turn:s.numbered?s.turn:undefined};
         } else {
+          if (s.speaker!==station || (s.numbered && s.turn!==msg.turn)) throw Error("unexpected release");
           s.speaker=null;
-          for(const endpoint of [s.caller,s.callee])endpoint.cb({type:"muted",id:msg.session_id});
+          for(const endpoint of [s.caller,s.callee])endpoint.cb({type:"muted",id:msg.session_id,turn:s.numbered?s.turn:undefined});
         }
         return {id:msg.session_id};
+      }
+      if(msg.action==="tune") {
+        const peer=stations.get(msg.peer);
+        station.tuned=msg.peer;
+        if(peer?.tuned===station.id) {
+          const id=responseId();
+          station.tuned=peer.tuned=null;
+          sessions.set(id,{caller:station,callee:peer});
+          station.cb({type:"calling",id,radio_peer:peer.id});
+          peer.cb({type:"incoming",id,from:station.name,radio_peer:station.id});
+        }
+        publish();
+        return {};
       }
       if (msg.action==="call") {
         const peer=stations.get(msg.peer),id=responseId();
         if (!peer) throw new Error("Station unavailable");
-        sessions.set(id,{caller:station,callee:peer});
-        peer.cb({type:"incoming",id,from:station.name,room:station.room});
+        const duplex=station.duplex && peer.duplex;
+        sessions.set(id,{caller:station,callee:peer,duplex});
+        peer.cb({type:"incoming",id,from:station.name,room:station.room,duplex});
         station.cb({type:"calling",id});
         return {id};
       }
       const session=sessions.get(msg.session_id);
       if (!session) throw new Error("Unknown session");
       const peer=session.caller===station?session.callee:session.caller;
-      if (msg.action==="answer") peer.cb({type:"accepted",id:msg.session_id});
+      if (msg.action==="answer") peer.cb({type:"accepted",id:msg.session_id,radio:session.joined,duplex:session.duplex});
       if (msg.action==="signal") peer.cb({type:"signal",id:msg.session_id,signal:msg.signal});
-      if (msg.action==="hangup") {sessions.delete(msg.session_id);for(const s of [session.caller,session.callee])s.cb({type:"ended",id:msg.session_id});}
+      if (msg.action==="hangup") {sessions.delete(msg.session_id);for(const s of [session.caller,session.callee])s?.cb({type:"ended",id:msg.session_id});}
       return {id:msg.session_id};
     },
     // Live calls: ready → delivered while talking → done after the end-of-audio frame.
@@ -246,11 +309,7 @@
       async subscribeMessage(cb, msg) {
         if(msg.type==="roomcall/app_station") {
           const id=responseId();
-          const app={id, name:this.name, cb:event=>cb({...event,station_id:id})};
-          const publish=()=>{
-            const apps=[...stations.values()].filter(s=>!s.room);
-            for(const s of apps)s.cb({type:"contacts",contacts:apps.filter(o=>o!==s).map(({id,name})=>({id,name}))});
-          };
+          const app={id, duplex:msg.duplex&&!params.has("legacy"), accepts_text:msg.accepts_text, numbered:msg.numbered_turns, name:this.name, cb:event=>cb({...event,station_id:id})};
           stations.set(id,app);
           publish();
           return ()=>{stations.delete(id);publish()};
@@ -271,7 +330,8 @@
       },
       socket: {
         send(frame) {
-          if (frame.length === 1) setTimeout(() => hass.connection._cb({ type: "done", seconds: 3.2 }), 400);
+          const callback = hass.connection._cb;
+          if (frame.length === 1) setTimeout(() => callback({ type: "done", seconds: 3.2 }), 400);
         },
       },
     },

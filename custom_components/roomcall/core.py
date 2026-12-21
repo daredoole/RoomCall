@@ -103,6 +103,7 @@ class CallRecord:
     message: str | None = None
     has_audio: bool = False
     owner: str | None = None
+    history_listeners: frozenset[str] = frozenset()
     evidence: dict[str, dict[str, Any]] = field(default_factory=dict)
     requires_ack: bool = False
 
@@ -164,9 +165,26 @@ class History:
     def __init__(self, size: int = HISTORY_SIZE, ttl: float = HISTORY_TTL_SECONDS) -> None:
         self._size = size
         self._audio = ClipStore(ttl=ttl, max_clips=size)
+        self._listeners: frozenset[str] = frozenset()
+        self._replay = True
         self._records: OrderedDict[str, tuple[CallRecord, str | None]] = OrderedDict()
 
+    def configure(self, listeners: list[str], replay: bool) -> None:
+        """New listeners never inherit prior messages. Revocation survives re-enrollment."""
+        self._listeners = frozenset(listeners)
+        self._replay = replay
+        for record in self.records():
+            record.history_listeners &= self._listeners
+            if not replay:
+                record.has_audio = False
+                self._records[record.call_id] = record, None
+        if not replay:
+            self._audio = ClipStore(ttl=HISTORY_TTL_SECONDS, max_clips=self._size)
+
     def add(self, record: CallRecord, audio: bytes | None = None) -> None:
+        record.history_listeners = self._listeners
+        if not self._replay:
+            audio = None
         clip_id = self._audio.add(audio, "audio/mpeg") if audio else None
         record.has_audio = clip_id is not None
         self._records[record.call_id] = (record, clip_id)

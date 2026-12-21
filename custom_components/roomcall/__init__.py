@@ -354,10 +354,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     data = settings_from_options({**entry.data, **entry.options})
     if kept := hass.data.pop(_KEPT, None):  # history and Do Not Disturb survive a reload
         data.history, data.dnd = kept
+    settings = {**entry.data, **entry.options}.get("communication") or {}
+    data.history.configure(settings.get("history_listeners", []), settings.get("replay", True))
     data.entry_id = entry.entry_id
     data.scheduler = Scheduler(hass, data.aliases)
     data.jobs = Jobs(hass, data)
-    data.stations = Stations(hass)
+    data.stations = Stations(hass, entry.entry_id)
+    await data.stations.phones.load()
     data.mailbox = Mailbox(hass, entry.entry_id, data.voicemail_enabled, data.voicemail_retention)
     await data.mailbox.load()
     data.setup_store = Store(hass, 1, f"roomcall.{entry.entry_id}.setup")
@@ -366,6 +369,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     async def notification_action(event) -> None:
         action = event.data.get("action", "")
         if not isinstance(action, str):
+            return
+        if action.startswith(("ROOMCALL_REPLY_", "ROOMCALL_DECLINE_")):
+            data.stations.phones.respond(
+                event.context.user_id, action, event.data.get("reply_text")
+            )
             return
         # Only these explicit actions count; dismissing a notification sends none.
         for prefix in ("ROOMCALL_TASK_DONE_", "ROOMCALL_TASK_SNOOZE_"):

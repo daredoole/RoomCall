@@ -4,6 +4,67 @@ All notable changes are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## 0.28.6 — Unreleased
+
+- Talk hands-free after answering a People call. Both microphones start live
+  when connected. Mute and unmute independently. Walkie-Talkie keeps its
+  hold and release controls. Refresh both cards after updating.
+- Fall back to audio through Home Assistant if direct setup stalls. During
+  fallback the server handles each unmuted audio stream. RoomCall does
+  not save the audio.
+- Send a text to an open card or a trusted Companion destination. Phone
+  messages and room alerts can show the signed-in sender on the lock screen.
+- Save a phone before selecting trusted callers. Distinguish duplicate device
+  names and exclude recognized TVs and streaming boxes from phone targets.
+
+## 0.28.0 — Unreleased local preview
+
+- Rebuild all six Settings pages with a phone menu and a desktop sidebar.
+  Search speakers, review setup changes and confirm listening tests by room.
+- Separate this device's call switches from Companion invitations. Choose a phone
+  and trusted people together. Show each account once, flag ambiguous names and
+  check for changes made on another device before saving.
+- Add a station off switch, group shortcut options and connection instructions,
+  and ask for confirmation before removing a phone or deleting voicemail.
+
+## 0.27.0 — Unreleased local preview
+
+- Add Simple → Walkie-Talkie. Two people select each other and join a private,
+  foreground channel. Each release stops the microphone. Add an optional turn chirp.
+- Add Join, Reply and Decline to trusted Companion invitations. Tapping the
+  notification body still lets the recipient check the name and answer manually.
+- Keep permissions tied to the signed-in account and open device. A disconnected
+  channel needs new consent. No native app changes or background audio.
+
+## 0.26.0 — Unreleased local preview
+
+- Preserve the first audio samples on FFmpeg 7 and flush the last partial frame
+  on normal release. End microphone capture on failure, cancellation or disconnect.
+- Discard late room-station microphone permission after cancellation. Require a fresh
+  contact selection if the selected endpoint disappears, including a switch to a phone invite.
+- **Breaking change for automations.** The last-call sensor keeps status and counts.
+  It no longer publishes room names, speaker details, message text or a history list.
+- Restrict history and replay to the signed-in sender by default. In the integration’s
+  Communication options an administrator can share future history for all rooms with
+  specific users or disable replay storage. Access also requires current speaker read rights.
+- Add optional Advanced audio diagnostics and regression checks with real FFmpeg,
+  Chromium and WebKit. Keep the existing speaker delay until hardware tests are complete.
+
+## 0.25.0 — Unreleased local preview
+
+- Invite a trusted person through the Home Assistant Companion app when their
+  RoomCall card is closed. They open the invitation and choose Answer or Decline.
+  Each invitation expires after one minute. Phone invitations are off by default.
+- Prefer Opus for live calls. Show the negotiated codec and network round-trip
+  time when available. Give a short vibration on supported devices when a turn starts.
+- Keep a second hold through an earlier release. Show Waiting until Home Assistant
+  allows the turn. A simultaneous press can leave the other participant listening
+  without ending the call. Stop on a missing response.
+- Load invitations in parallel. In Advanced, open App calls and expand Call
+  diagnostics to see recent grant and release times. Shorter audio packets and
+  restricted playback are separate experiments and start off.
+- Keep both cards visible during conversation. Native mobile clients are unchanged.
+
 ## 0.24.0 — 2026-12-16
 
 - Switch between a Simple dial and the Advanced dashboard. RoomCall remembers your

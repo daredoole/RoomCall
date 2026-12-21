@@ -165,3 +165,17 @@ async def test_app_websocket_identity(hass, setup_roomcall, hass_ws_client, monk
     assert (await second.receive_json())["error"]["code"] == "queue_full"
     await first.close()
     await second.close()
+
+
+async def test_mixed_turn_protocol(hass, setup_roomcall):
+    stations = hass.data["roomcall"].stations
+    events = []
+    stations.register(Station("new", "a", "", "Alice", events.append, object(), True))
+    stations.register(Station("old", "b", "", "Bob", events.append, object()))
+    sid = stations.invite("new", "old", "a")
+    stations.action("old", "b", sid, "answer")
+    assert stations.action("new", "a", sid, "speak") is None
+    assert events[-1] == {"type": "speaking", "id": sid}
+    stations.action("new", "a", sid, "release")
+    assert events[-1] == {"type": "muted", "id": sid}
+    stations.end(sid, "ended")

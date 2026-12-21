@@ -1,7 +1,7 @@
 # Screenshots and validation
 
-Browser captures were refreshed from **RoomCall 0.24.0** on
-2026-12-16. Native captures retain the compatible **native 0.20.0 / build 4** client.
+Home Assistant browser captures were refreshed from **RoomCall 0.28.6 preview** on
+2026-12-21. Native captures retain the compatible **native 0.20.0 / build 4** client.
 Home Assistant captures include
 the Glass interface and receiver/TV interruption previews and restoration status. The captures illustrate real rendered interfaces with sample data;
 they do not demonstrate a particular household, physical speaker delivery or
@@ -71,6 +71,57 @@ The device-discovery capture (`assets/ha-device-discovery.png`) shows a recently
 available Cast TV and its Android TV Remote control. The audio checkbox remains
 enabled for the recent Cast endpoint; the remote control is labelled and disabled
 as an audio destination. Browser QA checks this state at 240, 390 and 600 pixels.
+
+## Measuring local push-to-talk timing
+
+Run `python scripts/qa_radio_timing.py` with Playwright Chromium. This exercises
+20 presses over a legacy turn-based WebRTC connection in one browser. The source is
+a generated tone. The measurement ends at detection on the remote decoded stream.
+The test checks for silence before each press and after the last release. The
+Home Assistant signaling response is simulated. The test excludes push delivery,
+physical microphones, Wi-Fi, speakers and phone audio processing.
+
+## Control timing tests
+
+Run `node scripts/qa_turn_state.mjs` from the repository root to exercise
+numbered and legacy events, stale grants, timeouts and bounded metrics.
+Run `python scripts/qa_turns.py` with Playwright Chromium for 100 holds in
+each direction, delayed grants, interrupted turns, simultaneous presses,
+the optional packet request and playback gate, and blocked autoplay.
+It also mounts 20 cards per loading strategy with 75 ms simulated delays
+on each of the rooms and language requests. This compares fresh card mounts
+in an already open browser with cached modules. Notification delivery and
+cold app launch are excluded. The main browser QA suite runs a shorter check.
+
+## Phone invitation acceptance checklist
+
+For the unreleased preview, use isolated test accounts and a private test server.
+Use a trusted HTTPS address on each phone. Record the Companion app version, OS,
+network, audio route and any blocked permission. Never include access tokens or
+notification links in a test report.
+
+- [ ] On an iPhone and Android phone, select only the intended device and caller.
+      Confirm that a third user cannot invite an offline account. Try separate
+      dashboards for restricted and administrator accounts.
+- [ ] Test both directions. Close the recipient’s dashboard and lock the screen.
+      Confirm only that phone receives the generic notification. Check a cold
+      app launch and a previously open dashboard. The right card should open.
+- [ ] Verify no microphone activity before **Answer**. Decline one invitation,
+      cancel another and let another expire for 60 seconds. Reopen each alert
+      and confirm it cannot connect. Try the wrong signed-in account.
+- [ ] Answer, grant microphone access and listen for speech in each direction.
+      Check simultaneous speech, mute in both directions, calls over 30 seconds, speakerphone,
+      headphones, interruptions and a denied permission. Check room speakers
+      stay silent. Confirm the mic stops at hangup, lock and connection loss.
+- [ ] Measure notification delay, answer-to-ready time and speech delay separately.
+      For speech, use an external recorder close to the sending mic and receiving
+      speaker. Measure the offset between a sharp spoken syllable and its replay
+      over at least 20 turns per direction. Report median and 95th percentile.
+      Compare to the 150 ms goal on local Wi-Fi. Repeat with other networks and
+      record any failures to establish a direct connection.
+- [ ] Remove the caller, then switch the phone setting off. Confirm invites stop
+      after reopening the dashboard and after a test server restart. Check that
+      regular calls between open cards and room announcements still work.
 
 ## What remains a hardware check
 

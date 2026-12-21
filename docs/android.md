@@ -22,7 +22,9 @@ and its widgets and tiles can send announcements.
 
 Add the RoomCall card to a dashboard ([setup guide](home-assistant.md)), open that dashboard in
 the Home Assistant app, and allow the microphone when asked. Then pick a room and hold to talk.
-The card only works while the app is open on that dashboard.
+Keep the dashboard visible while talking. To invite a person whose card is closed,
+set up [phone invitations](communication.md#phone-invitations).
+The notification opens the card for an answer.
 
 To get there in one tap, add a shortcut:
 

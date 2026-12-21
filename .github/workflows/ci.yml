@@ -116,7 +116,13 @@ jobs:
           if ! uv run python -c "from playwright.sync_api import sync_playwright; p=sync_playwright().start(); b=p.chromium.launch(); b.close(); p.stop()"; then
             uv run playwright install-deps chromium
           fi
+      - run: node scripts/qa_turn_state.mjs
       - run: uv run python scripts/qa_communication.py
+      - name: Check microphone cleanup and partial frames in Chromium and WebKit
+        timeout-minutes: 5
+        run: |
+          uv run playwright install --with-deps webkit
+          uv run python scripts/qa_capture.py
 
   docs:
     runs-on: ubuntu-latest

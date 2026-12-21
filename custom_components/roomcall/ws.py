@@ -38,9 +38,18 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_station)
     websocket_api.async_register_command(hass, ws_app_station)
     websocket_api.async_register_command(hass, ws_session)
+    websocket_api.async_register_command(hass, ws_phone)
 
 
-@websocket_api.websocket_command({vol.Required("type"): "roomcall/app_station"})
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "roomcall/app_station",
+        vol.Optional("numbered_turns"): bool,
+        vol.Optional("accepts_text"): bool,
+        vol.Optional("relay_audio"): bool,
+        vol.Optional("duplex"): bool,
+    }
+)
 @websocket_api.async_response
 async def ws_app_station(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
@@ -60,7 +69,20 @@ async def ws_app_station(
         )
 
     try:
-        stations.register(Station(station_id, user.id, "", user.name, emit, connection))
+        stations.register(
+            Station(
+                station_id,
+                user.id,
+                "",
+                user.name,
+                emit,
+                connection,
+                msg.get("numbered_turns", False),
+                accepts_text=msg.get("accepts_text", False),
+                relay_audio=msg.get("relay_audio", False),
+                duplex=msg.get("duplex", False),
+            )
+        )
     except Problem as err:
         connection.send_error(msg["id"], err.code, err.as_dict(hass)["error"]["message"])
         return
@@ -107,10 +129,25 @@ async def ws_station(
     {
         vol.Required("type"): "roomcall/session",
         vol.Required("station_id"): str,
-        vol.Required("action"): vol.In(("call", "answer", "signal", "hangup", "speak", "release")),
+        vol.Required("action"): vol.In(
+            (
+                "call",
+                "tune",
+                "answer",
+                "signal",
+                "hangup",
+                "speak",
+                "release",
+                "relay",
+                "relay_ready",
+                "audio",
+            )
+        ),
         vol.Optional("peer"): str,
         vol.Optional("session_id"): str,
         vol.Optional("signal"): dict,
+        vol.Optional("pcm"): vol.All(str, vol.Length(min=1708, max=1708)),
+        vol.Optional("turn"): vol.All(int, vol.Range(min=1)),
     }
 )
 @websocket_api.async_response
@@ -125,16 +162,27 @@ async def ws_session(
         station = data.stations.owned(msg["station_id"], connection.user.id)
         if station.connection is not None and station.connection is not connection:
             raise Problem("forbidden")
-        if msg["action"] == "call":
+        turn = None
+        if msg["action"] == "tune":
+            session_id = data.stations.tune(station.id, msg.get("peer", ""), connection.user.id)
+        elif msg["action"] == "call":
             session_id = data.stations.invite(
                 msg["station_id"], msg.get("peer", ""), connection.user.id
             )
         else:
             session_id = msg.get("session_id", "")
-            data.stations.action(
-                msg["station_id"], connection.user.id, session_id, msg["action"], msg.get("signal")
+            turn = data.stations.action(
+                msg["station_id"],
+                connection.user.id,
+                session_id,
+                msg["action"],
+                msg.get("signal"),
+                msg.get("turn"),
+                msg.get("pcm"),
             )
-        connection.send_result(msg["id"], {"id": session_id})
+        connection.send_result(
+            msg["id"], {"id": session_id, **({"turn": turn} if turn is not None else {})}
+        )
     except Problem as err:
         connection.send_error(msg["id"], err.code, err.as_dict(hass)["error"]["message"])
 
@@ -288,3 +336,50 @@ async def ws_job_events(hass, connection, msg):
 
     connection.subscriptions[msg["id"]] = hass.bus.async_listen("roomcall_job_updated", changed)
     connection.send_result(msg["id"], snapshot)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "roomcall/phone",
+        vol.Required("action"): vol.In(("settings", "save", "ring", "claim", "message")),
+        vol.Optional("message"): vol.All(str, vol.Length(min=1, max=500)),
+        vol.Optional("revision"): vol.All(str, vol.Length(max=64)),
+        vol.Optional("station_id"): str,
+        vol.Optional("device"): str,
+        vol.Optional("path"): vol.All(str, vol.Length(max=240)),
+        vol.Optional("allowed"): vol.All([str], vol.Length(max=32)),
+        vol.Optional("peer"): str,
+        vol.Optional("ref"): str,
+    }
+)
+@websocket_api.async_response
+async def ws_phone(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """A phone always belongs to the authenticated recipient, never the sender."""
+    data = hass.data.get(DOMAIN)
+    user = connection.user
+    if data is None or user is None or not user.name or user.system_generated:
+        connection.send_error(msg["id"], "not_ready", "RoomCall")
+        return
+    stations = data.stations
+    phones = stations.phones
+    try:
+        action = msg["action"]
+        if action in ("ring", "claim", "message"):
+            station = stations.owned(msg.get("station_id", ""), user.id)
+            if station.connection is not connection:
+                raise Problem("forbidden")
+            if action == "message":
+                await phones.message(station, msg.get("peer", ""), msg.get("message", ""))
+            elif action == "ring":
+                await phones.ring(station, msg.get("peer", ""))
+            else:
+                phones.claim(station, msg.get("ref", ""))
+            connection.send_result(msg["id"])
+        else:
+            if action == "save":
+                await phones.save(user.id, user.name, msg)
+            connection.send_result(msg["id"], phones.settings(user.id))
+    except Problem as err:
+        connection.send_error(msg["id"], err.code, err.as_dict(hass)["error"]["message"])

@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 from urllib.parse import quote
 
 from aiohttp import web
+from homeassistant.auth.permissions.const import POLICY_READ
 from homeassistant.components.ffmpeg import get_ffmpeg_manager
 from homeassistant.components.http import KEY_HASS, HomeAssistantView
 from homeassistant.core import Context, HomeAssistant
@@ -30,7 +31,7 @@ from .const import (
     PRIORITIES,
     PRIORITY_NORMAL,
 )
-from .core import floor_groups, friendly, mp3_seconds, render_chime, rooms
+from .core import CallRecord, floor_groups, friendly, mp3_seconds, render_chime, rooms
 from .doorbell import info as doorbell_info
 from .errors import Problem
 from .localization import catalog
@@ -236,13 +237,34 @@ class ChimeView(HomeAssistantView):
         )
 
 
+def _visible_history(request: web.Request, data: RoomCallData) -> list[CallRecord]:
+    """Both metadata and audio require the same current and per-call grants."""
+    user = request["hass_user"]
+    hass = request.app[KEY_HASS]
+    if not user.is_active or user.system_generated:
+        return []
+    return [
+        record
+        for record in data.history.records()
+        if (user.id == record.owner or user.id in record.history_listeners)
+        and all(
+            user.permissions.check_entity(result.entity_id, POLICY_READ)
+            and data.agent_policies.entity(hass, user.id, result.entity_id)
+            for result in record.results
+        )
+    ]
+
+
 class HistoryView(HomeAssistantView):
     url = API_HISTORY
     name = "api:roomcall:history"
 
     async def get(self, request: web.Request) -> web.Response:
         data = request.app[KEY_HASS].data.get(DOMAIN)
-        return self.json({"calls": [r.summary() for r in data.history.records()] if data else []})
+        calls = [r.summary() for r in _visible_history(request, data)] if data else []
+        response = self.json({"calls": calls})
+        response.headers["Cache-Control"] = "no-store"
+        return response
 
 
 class HistoryClipView(HomeAssistantView):
@@ -252,13 +274,17 @@ class HistoryClipView(HomeAssistantView):
     name = "api:roomcall:history_clip"
 
     async def get(self, request: web.Request, call_id: str) -> web.Response:
-        found = _data(request).history.audio(call_id.removesuffix(".mp3"))
+        data = _data(request)
+        key = call_id.removesuffix(".mp3")
+        if not any(r.call_id == key for r in _visible_history(request, data)):
+            return web.Response(status=404, headers={"Cache-Control": "no-store"})
+        found = data.history.audio(key)
         if found is None:
-            return web.Response(status=404)
+            return web.Response(status=404, headers={"Cache-Control": "no-store"})
         return web.Response(
             body=found.data,
             content_type=found.content_type,
-            headers={"Cache-Control": "private, max-age=3600"},
+            headers={"Cache-Control": "no-store"},
         )
 
 

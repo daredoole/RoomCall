@@ -158,22 +158,137 @@ processing. An unanswered question expires; RoomCall does not invent an answer.
    This shares your Home Assistant display name with other signed-in users who also
    enable app calls on this server while their cards are open. Leave this off on
    shared displays. Use distinct names so recipients can tell who is calling.
-3. Choose **Simple → People**, pick a name and press **Call**. In Advanced choose
-   **Call** and select a name. The recipient can answer or decline. Grant microphone
-   access when prompted. After acceptance, the call starts muted.
-4. Hold to transmit, then release to listen. With tap mode, tap again to stop.
-   Only one participant can speak at a time. Each turn lasts up to 30 seconds.
-   **Hang up** closes the microphone. The moon in Simple pauses app calls on
-   this device. Room Do Not Disturb stays separate.
+3. Choose **Simple → People**, select a name and tap **Call**. In Advanced,
+   use **Call** to open the contact list. The other person can answer or decline.
+4. After **Answer**, allow microphone access if prompted. Once connected, both
+   microphones are on. Speak at the same time, or tap **Mute** to listen while
+   keeping your side quiet. **Unmute** resumes sending audio.
+5. Tap **Hang up** to finish. Calls also end after 15 minutes or when a card
+   goes into the background. The moon pauses calls on this device independently
+   of room quiet hours.
 
-![Opting in to app calls](assets/ha-settings-calls.png){ width="240" }
+![Connected call with Mute and Hang up](assets/ha-phone-ready.png){ width="240" }
 
-Each open card is an endpoint. Calls use direct WebRTC audio, without recording,
-speaker fallback or an external relay. Devices need a working peer connection.
-If the other device is absent, check that both cards are visible and neither has
-paused calls. If the connection fails, try the same Wi-Fi network and check microphone
-permissions. Moving the app to the background closes the session. There is no
-lock-screen ringing or background push. The separate RoomCall iPhone app is optional.
+Refresh both cards after upgrading. If either card is older, the call may use
+30-second speaking turns. If audio is blocked, tap **Play audio**. Check mic
+permission on both devices if the call fails.
+
+Audio tries a direct WebRTC connection first. If setup stalls after the devices
+exchange connection details, the cards can switch to **Via Home Assistant**
+after about six seconds. In this mode your Home Assistant server processes
+each unmuted microphone’s audio continuously, including quiet periods. RoomCall
+does not record these calls or play them on room speakers. Keep both cards
+visible. If a connected call drops, call again.
+
+### Text a person
+
+Select a name in **Simple → People**, type up to 500 characters and press
+**Send**. An open card displays the text in the dashboard. If the destination
+says **Phone notification**, the sender name and message may appear on the
+recipient’s lock screen. Sending a message does not start a call. For room
+announcements, phone alerts can also show the signed-in sender’s name.
+
+### Walkie-Talkie
+
+![Selecting a private Walkie-Talkie channel](assets/ha-walkie-pick.png){ width="240" }
+
+The two devices stay connected for up to 15 minutes. If either leaves, hides the
+card or loses the connection, both must join again. Only the selected open cards
+pair. Your selection grants no future access. If someone goes offline, select
+them again to invite their phone. The channel never routes to room speakers.
+
+Your first press may prompt for microphone permission. Wait for the speaking
+indicator. Each release stops microphone capture, so opening the microphone may
+add a delay on the next press. In **Settings → App calls** you can enable a
+short chirp when your turn begins. Supported devices also vibrate briefly.
+
+#### Taking turns in Walkie-Talkie
+
+Hold until the button shows **You’re talking**, then speak. **Waiting…** means
+the microphone track is still disabled. Let go to cancel. A quick second hold
+waits for confirmation of the previous release. Only the latest hold counts.
+If both people press at once, the first approved person speaks. The other
+person can try again when the turn ends. Tap **Play audio** if your phone
+requires a separate action to hear the call.
+
+### Call diagnostics
+
+For turn-based channels, open **Settings → App calls → Call diagnostics**. Turn on **Show recent turn
+times in Advanced** to see the last three requests in milliseconds. **Grant**
+measures a request to Home Assistant until it lets you speak. **Release**
+measures how long it takes to confirm that you gave up the turn. Local audio
+stops immediately on release. The peer network measurement follows a different
+path. None of these numbers measures the time until a person hears your voice.
+
+Simple hides the figures. Recent timings stay in memory for this call only,
+with at most 100 readings per measurement. Hanging up clears them. The display
+preference stays on this card for this account. Two independent experiments
+default to off and reset when the card reloads.
+
+- **Test 10 ms audio packets** requests shorter packets during negotiation.
+  Enable this on both test cards before connecting. A platform may ignore the
+  request. Compare clarity and power use with normal packet timing.
+- **Test playback only during an approved turn** mutes the receiving player
+  outside a remote turn. If control messages arrive before or after the matching
+  sound, speech may be cut short. Leave this off for regular use.
+
+### Phone invitations
+
+You can invite someone whose card is closed. The notification opens the card.
+Both people need access to a RoomCall dashboard on the same Home Assistant server.
+Each can use a different dashboard. An invitation grants no dashboard permissions.
+
+1. Open RoomCall together once and enable app calls on both cards. Use distinct
+   account names so you can recognize each other.
+2. On the receiving phone, open the card in the Home Assistant Companion app.
+   Choose **Settings → App calls → Add phone**. Select the phone, check the people
+   you trust and press **Save invitations**. Each account can receive invitations
+   on one phone. You can also choose **Save phone** first and add trusted
+   people later. Until you choose someone, nobody can invite that phone.
+   **Manage invitations** lets you switch phones or edit the list.
+3. When the recipient has closed their card, select **Simple → Walkie-Talkie**
+   or **People**, choose their name and press **Invite**. Keep the caller’s card open.
+4. Within one minute choose **Join** to open a channel with the microphone off,
+   **Reply** to send a short text to the caller and end the invitation, or **Decline**.
+   Tap the notification body and choose **Answer** for a hands-free call.
+   Your phone may ask you to unlock it or expand the notification. Keep the card
+   open to talk. There is no locked-screen or background voice connection.
+
+Replies use Home Assistant notification events. The caller sees up to 500 characters
+as plain text. RoomCall does not save the reply. Home Assistant event subscribers
+or recording tools may also see it. A reply requires the invited account's
+identity on the notification event. When unavailable, open the card instead.
+
+<div class="grid" markdown>
+![Choose a phone and trusted callers](assets/ha-phone-settings.png){ width="220" }
+![Send an invitation](assets/ha-phone-invite.png){ width="220" }
+![Answer or decline](assets/ha-phone-answer.png){ width="220" }
+![Connected, ready to talk](assets/ha-phone-ready.png){ width="220" }
+</div>
+
+**Privacy.** Invites are off by default. Approved callers can see your saved
+display name when your card is closed. The notification carries a relative dashboard
+link with a one-use reference. The invitation itself contains no caller name or audio.
+The link works only under the invited account. The phone's notification settings
+apply. The moon pauses calls on the current card. To stop phone invites separately,
+choose **Manage invitations → Remove phone** and confirm. This clears the trusted
+list and leaves your Companion registration intact. To remove just one of several
+callers, uncheck them and save.
+
+Each account appears once under **Trusted people**, even with several cards open.
+Saved callers stay on the list offline. New callers need to keep their card
+open until you save. If two people have the same name, give them distinct Home
+Assistant display names first. If another device changed your settings, refresh
+and review the new choices before saving.
+
+**Troubleshooting.** If no phone appears, check that your phone is registered
+to your account with a unique device name and a working mobile notification action.
+Use a normal dashboard path such as `/lovelace/intercom`. Save again after moving
+the card. Invites expire on cancellation, disconnect or restart. Wait 30 seconds
+before retrying. Delivery depends on the Companion app and notification provider.
+This feature does not carry live audio on a locked phone. See the
+[Companion notification routing guide](https://companion.home-assistant.io/docs/notifications/notifications-basic/)
+and [phone test checklist](screenshots.md#phone-invitation-acceptance-checklist).
 
 ## Browser room stations
 

@@ -1,18 +1,19 @@
 ---
-title: RoomCall — push-to-talk intercom for Home Assistant
+title: RoomCall — hands-free calls and room intercom for Home Assistant
 description: Hold a button, talk, and your voice plays in the room you picked, on the Sonos, Google Cast and AirPlay speakers Home Assistant already controls.
 ---
 
 # RoomCall
 
-**A push-to-talk intercom for Home Assistant, on the speakers you already own.** Hold a button and
-your voice streams to the room you picked while you talk, on Sonos, Google Cast or AirPlay. They
-can answer from their phone.
+**Talk to a person or a room.** In the upcoming 0.28.6 dashboard, choose
+[People](communication.md#app-calls) for a hands-free call or a text message.
+Choose **Walkie-Talkie** to take turns. In **Rooms**, hold the dial to speak
+through Sonos, Google Cast or AirPlay speakers.
 
 [![Open RoomCall in your Home Assistant Marketplace or HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=daredoole&repository=RoomCall&category=integration)
 
 <div class="grid" markdown>
-![Pick a room, hold to talk, and it plays live](assets/demo.gif){ width="260" }
+![Connected private call with a mute button](assets/ha-phone-ready.png){ width="240" }
 ![The card: a room picker and a large talk button](assets/ha-intercom-view.png){ width="240" }
 </div>
 
